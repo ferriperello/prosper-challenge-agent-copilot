@@ -24,24 +24,17 @@ from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
-from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import (
-    LLMContextAggregatorPair,
-    LLMUserAggregatorParams,
-)
+from pipecat.processors.aggregators.llm_response_universal import LLMUserAggregatorParams
 from pipecat.processors.frameworks.rtvi import RTVIFunctionCallReportLevel, RTVIObserverParams
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
 from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
-from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.workers.runner import WorkerRunner
-from pipecat_flows import FlowManager
 
-from agent_builder import AgentBuilder
 from api import create_router
-from runtime import CallRecorder, choose_agent
+from runtime import CallCore, choose_agent
 from storage import AgentStore, CallLog, seed_if_empty
 from tools.scheduling import SlotCalendar, scheduling_tools
 
@@ -68,7 +61,6 @@ transport_params = {
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> None:
     choice = choose_agent(STORE, runner_args.body)
-    recorder = CallRecorder(choice)
 
     # The node the call is in, for a browser that becomes ready after the call entered it.
     current_node: str | None = None
@@ -80,12 +72,18 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> Non
         # without it, the assignment would create a new local variable instead.
         nonlocal current_node
         current_node = name
-        recorder.node_entered(name)
         # The editor highlights this node while the call runs.
         await worker.rtvi.send_server_message({"type": "node_changed", "node": name})
 
-    builder = AgentBuilder.from_dict(choice.graph, recorder.wrap_tools(TOOLS), on_node)
-    config = builder.config
+    # The agent's side of the call (builder, LLM, context, recorder) is built the same
+    # way for text calls; this file adds the audio around it.
+    core = CallCore(
+        choice,
+        TOOLS,
+        on_node,
+        user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+    )
+    config = core.builder.config
     logger.info(f"Starting '{choice.agent_id}' ({choice.target}) with {len(config.nodes)} nodes")
 
     stt = ElevenLabsRealtimeSTTService(api_key=os.environ["ELEVENLABS_API_KEY"])
@@ -93,23 +91,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> Non
         api_key=os.environ["ELEVENLABS_API_KEY"],
         settings=ElevenLabsTTSService.Settings(voice=config.voice_id),
     )
-    llm = OpenAILLMService(api_key=os.environ["OPENAI_API_KEY"], model=config.model)
-
-    context = LLMContext()
-    context_aggregator = LLMContextAggregatorPair(
-        context,
-        user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
-    )
 
     pipeline = Pipeline(
         [
             transport.input(),
             stt,
-            context_aggregator.user(),
-            llm,
+            core.aggregators.user(),
+            core.llm,
             tts,
             transport.output(),
-            context_aggregator.assistant(),
+            core.aggregators.assistant(),
         ]
     )
 
@@ -132,18 +123,12 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> Non
         if current_node:
             await rtvi.send_server_message({"type": "node_changed", "node": current_node})
 
-    flow_manager = FlowManager(
-        llm=llm,
-        context_aggregator=context_aggregator,
-        worker=worker,
-        transport=transport,
-    )
+    flow_manager = core.flow_manager(worker, transport)
 
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
         logger.info("Client connected — starting flow at initial node")
-        await flow_manager.initialize(builder.build_initial_node())
-        await on_node(config.initial_node)
+        await core.start(flow_manager)
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
@@ -154,8 +139,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> Non
     await runner.add_workers(worker)
     await runner.run()
 
-    # `run()` returns when the caller hangs up and when an end node ends the call.
-    call_id = CALLS.record(choice.agent_id, recorder.finish(context.messages))
+    # `run()` returns when the caller hangs up and when an end node ends the call;
+    # a call that stopped in an end node was ended by the agent.
+    ended_by = "agent" if core.in_end_node() else "caller"
+    call_id = CALLS.record(choice.agent_id, core.finish(ended_by))
     logger.info(f"Call recorded as {call_id}")
 
 

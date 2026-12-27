@@ -5,13 +5,14 @@
 #   nodes visited, in order   <- node_entered(), from the builder's on_node
 #   tool calls with results   <- the tools from wrap_tools()
 #   transcript                <- the LLM context's messages, at the end
+#   how the call ended        <- the call, at the end
 #
 
 # `dataclasses.replace` copies a dataclass instance with some fields changed;
 # it works on frozen dataclasses, which can't be changed in place.
 from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Mapping
+from typing import Mapping, Optional
 
 from agent_builder.tool import Tool
 
@@ -31,6 +32,12 @@ class CallRecorder:
         """Note that the call moved to the node `name`."""
         self._nodes.append(name)
 
+    # `@property` makes a method read like an attribute: `recorder.last_node`, no ().
+    @property
+    def last_node(self) -> Optional[str]:
+        """The node the call is in, or `None` before the first one."""
+        return self._nodes[-1] if self._nodes else None
+
     def wrap_tools(self, tools: Mapping[str, Tool]) -> dict[str, Tool]:
         """The same tools, each noting its arguments and result here before returning."""
         # Tools reach the recorder by wrapping `Tool.run`, so the builder needs no tool hook.
@@ -47,8 +54,13 @@ class CallRecorder:
 
         return run
 
-    def finish(self, messages: list) -> dict:
-        """The call record: agent, target, version or graph copy, times, nodes, tool calls, transcript."""
+    def finish(self, messages: list, ended_by: str) -> dict:
+        """The call record: agent, target, version or graph copy, times, how it ended,
+        nodes, tool calls, transcript.
+
+        `ended_by` is "agent" (an end node finished it), "caller" (the caller hung up)
+        or "turn_limit" (a text call that never ended by itself).
+        """
         choice = self._choice
         record = {"agent_id": choice.agent_id, "target": choice.target}
         # A version can be read again from storage; a draft changes, so the record keeps a copy.
@@ -59,6 +71,7 @@ class CallRecorder:
         record.update(
             started_at=self._started_at,
             ended_at=_now(),
+            ended_by=ended_by,
             nodes=self._nodes,
             tool_calls=self._tool_calls,
             transcript=transcript(messages),

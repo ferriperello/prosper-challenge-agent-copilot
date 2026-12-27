@@ -29,3 +29,7 @@ dev = [
 # Run from backend/, so tests import `agent_builder` the same way bot.py does.
 pythonpath = ["."]
 testpaths = ["tests"]
+# Tests marked `live` call OpenAI: they cost money and take seconds. A plain run
+# leaves them out; `pytest -m live` (make test-live) runs only them.
+markers = ["live: calls the real OpenAI API"]
+addopts = "-m 'not live'"

@@ -4,7 +4,7 @@
 PROJECT := backend
 FRONTEND := frontend
 
-.PHONY: help install run frontend-install frontend-dev client dev test clean
+.PHONY: help install run frontend-install frontend-dev client dev test test-live clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -31,6 +31,9 @@ dev: ## Run the backend and the frontend together; Ctrl-C stops both
 test: ## Run the backend and frontend tests
 	uv run --directory $(PROJECT) pytest
 	npm test --prefix $(FRONTEND)
+
+test-live: ## Run the backend tests that call OpenAI (cost money; needs backend/.env)
+	uv run --directory $(PROJECT) pytest -m live
 
 clean: ## Remove the venv and Python caches
 	rm -rf $(PROJECT)/.venv

@@ -12,6 +12,7 @@ make run                # start the voice agent, then open http://localhost:7860
 make frontend-install   # install the editor's packages from frontend/package-lock.json
 make dev                # backend and editor together; the editor is at http://localhost:5173
 make test               # backend and frontend tests
+make test-live          # backend tests that call OpenAI: cost money, need backend/.env
 make client             # regenerate frontend/src/client; the backend must be running
 ```
 
@@ -29,7 +30,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/agent_builder/validation.py` | `validate`: every issue in an agent, as errors and warnings. |
 | `backend/agent_builder/tool.py` | `Tool`: a function the LLM calls without leaving the node. |
 | `backend/tools/` | The tool catalog: scheduling tools over an in-memory calendar. |
-| `backend/runtime/` | Per call: `choose_agent` (which stored graph runs) and `CallRecorder` (the call record). |
+| `backend/runtime/` | Per call: `choose_agent` (which stored graph runs), `CallRecorder` (the call record), `CallCore` (the agent's side of a call, shared by voice and text calls), and `run_text_call` (a call in text, on the same runtime). |
 | `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`. |
 | `backend/storage/` | `AgentStore` (drafts, versions, layout) and `CallLog` (call records), as JSON files, and `seed_if_empty`. |
 | `backend/data/` | The live store: agents and their calls. Ignored by git; filled from `backend/seed/` at startup when it holds no agents. Tests never read it. |
@@ -52,8 +53,9 @@ Read the doc that matches the work before changing that area.
 | [docs/api.md](docs/api.md) | add or change an editor route, or a request or response body |
 | [docs/agent-format.md](docs/agent-format.md) | change the agent JSON format, write an agent, or change how it is compiled |
 | [docs/editor-state.md](docs/editor-state.md) | change the editor's store, canvas or side panel, how the graph maps to React Flow, or how autosave, validation and marks work |
+| [docs/scenarios.md](docs/scenarios.md) | run an agent in text, change how a bot turn or a text call ends, or write tests that call OpenAI |
 | [docs/storage.md](docs/storage.md) | read or write agents, versions, layouts or call records |
 | [docs/tools.md](docs/tools.md) | add or change a tool, or change how tools reach the builder |
-| [docs/voice-runtime.md](docs/voice-runtime.md) | change how a call starts, which agent it runs, what the bot sends to the browser, what a call record holds, or the editor's call panel |
+| [docs/voice-runtime.md](docs/voice-runtime.md) | change `CallCore`, how a call starts, which agent it runs, what the bot sends to the browser, what a call record holds, or the editor's call panel |
 
 When a change adds a lasting fact that the code doesn't show quickly (a convention, an invariant, a flow, a trap), add it to the matching doc, or add a doc and a row above.

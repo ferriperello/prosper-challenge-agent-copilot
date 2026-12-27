@@ -29,6 +29,14 @@ Any JSON can travel in `body`. It's the way to tell the bot what to run.
 
 The prebuilt `/client` sends no body, so it always runs the scheduler.
 
+## The agent's side of a call: `CallCore`
+
+`CallCore` in `backend/runtime/call_core.py` builds what every call runs around the agent: the `CallRecorder`, the `AgentBuilder` (with the recorder's wrapped tools), the OpenAI LLM service on the agent's model, the `LLMContext` with its aggregator pair, and the `FlowManager` once the caller has a worker. `bot.py` puts audio around it; text calls ([scenarios.md](scenarios.md)) put a turn tracker around it.
+
+- **Change the agent's wiring here, not in `bot.py`.** A text call that passes must predict a voice call, so both use this one core.
+- **The model is set with `settings=OpenAILLMService.Settings(model=...)`.** Passing `model=` directly is deprecated in Pipecat 1.4.
+- **`core.start(flow_manager)` enters the initial node.** Call it once the pipeline runs: on `on_client_connected` for a voice call, on `on_pipeline_started` for a text call.
+
 - **"latest" needs a saved version.** A new agent has only a draft, and `choose_agent` raises `UnknownVersionError` for it. The call then never speaks, as described below. Offer "latest" only for agents with versions.
 - **An unknown id** raises `UnknownAgentError`, with the same effect.
 
@@ -59,7 +67,7 @@ The editor places test calls from `frontend/src/app/call/`, with `@pipecat-ai/cl
 
 ## The call record
 
-When a call ends, `bot.py` writes one record with `CallLog` ([storage.md](storage.md)) at `backend/data/agents/<agent id>/calls/<call id>.json`. The record is written after `runner.run()` returns, which happens both when the caller hangs up and when an end node ends the call. `CallRecorder` in `backend/runtime/recorder.py` builds it:
+When a voice call ends, `bot.py` writes one record with `CallLog` ([storage.md](storage.md)) at `backend/data/agents/<agent id>/calls/<call id>.json`. The record is written after `runner.run()` returns, which happens both when the caller hangs up and when an end node ends the call. `CallRecorder` in `backend/runtime/recorder.py` builds it:
 
 | Field | Holds |
 |---|---|
@@ -68,11 +76,13 @@ When a call ends, `bot.py` writes one record with `CallLog` ([storage.md](storag
 | `version` | the version number, when `target` is `"latest"` |
 | `graph` | a copy of the draft that ran, when `target` is `"draft"`: drafts change, versions don't |
 | `started_at`, `ended_at` | UTC times, ISO 8601 |
+| `ended_by` | `"agent"` (an end node finished it), `"caller"` (the caller hung up) or `"turn_limit"` (a text call that never ended by itself). A voice call is `"agent"` when it stopped in an end node. Records written before this field have no `ended_by`. |
 | `nodes` | the node names visited, in order, starting with the initial node |
 | `tool_calls` | `[{tool, args, result}]`, in order |
 | `transcript` | `[{role, text}]`, with `role` being `"user"` or `"assistant"` |
 
 - **Tools are recorded by wrapping them.** `CallRecorder.wrap_tools` copies each tool with a `run` that notes the arguments and the result. The copies call the same functions, so they still share one calendar.
+- **A text call's record has the same shape**, so everything that reads calls reads both.
 - **The transcript holds only spoken text.** It comes from the `LLMContext` messages at the end of the call. Node prompts, function calls and their results are left out, since `nodes` and `tool_calls` cover them. The bot's turns are what was spoken, cut short when the caller interrupted.
 - **Fields are only added, never changed,** so old records stay readable.
 

@@ -97,7 +97,7 @@ def test_record_of_a_version_holds_its_number_not_the_graph(store, tools):
     wrapped = recorder.wrap_tools(tools)
     wrapped["book_slot"].run({"slot": "2026-12-29T10:00", "full_name": "Ana Torres"})
 
-    record = recorder.finish(MESSAGES)
+    record = recorder.finish(MESSAGES, "agent")
 
     assert record["agent_id"] == "scheduler"
     assert (record["target"], record["version"]) == ("latest", 1)
@@ -109,11 +109,20 @@ def test_record_of_a_version_holds_its_number_not_the_graph(store, tools):
     assert call["result"]["status"] == "booked"
     assert len(record["transcript"]) == 3
     assert record["started_at"] <= record["ended_at"]
+    assert record["ended_by"] == "agent"
+
+
+def test_last_node_follows_the_call(store):
+    recorder = CallRecorder(choose_agent(store, None))
+    assert recorder.last_node is None
+    recorder.node_entered("greeting")
+    recorder.node_entered("collect_details")
+    assert recorder.last_node == "collect_details"
 
 
 def test_record_of_the_draft_keeps_a_copy_of_the_graph(store):
     choice = choose_agent(store, {"agent_id": "scheduler", "target": "draft"})
-    record = CallRecorder(choice).finish([])
+    record = CallRecorder(choice).finish([], "caller")
     assert record["graph"] == store.get_draft("scheduler")
     assert "version" not in record
 

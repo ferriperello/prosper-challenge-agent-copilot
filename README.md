@@ -35,7 +35,7 @@ make dev                # backend on :7860 and editor on http://localhost:5173; 
 
 Agents and call records live in `backend/data/`, which git ignores. On its first start, the backend fills it from the committed `backend/seed/`, so you begin with the `scheduler` agent. To start over, or to pick up seeds added later, stop the backend, delete `backend/data/`, and start it again.
 
-`make test` runs the backend and frontend tests. After changing a backend route, run `make client` while the backend runs, to regenerate the editor's API client.
+`make test` runs the backend and frontend tests. `make test-live` runs the backend tests that make real OpenAI calls; they cost money, so `make test` leaves them out. After changing a backend route, run `make client` while the backend runs, to regenerate the editor's API client.
 
 Prefer raw `uv`? The same commands without `make`:
 

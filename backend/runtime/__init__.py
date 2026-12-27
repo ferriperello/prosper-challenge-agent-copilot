@@ -1,8 +1,19 @@
-# What one test call needs around the agent: which graph to run, and the
-# record of what happened. `bot.py` uses both; neither knows about Pipecat's
-# pipeline.
+# What a call needs around the agent: which graph to run, the record of what
+# happened, the agent's side of the call (`CallCore`), shared by voice calls
+# (`bot.py`) and text calls (`run_text_call`).
 
+from .call_core import CallCore, EndedBy
 from .choice import AgentChoice, choose_agent
 from .recorder import CallRecorder
+from .text_call import Caller, ScriptedCaller, run_text_call
 
-__all__ = ["AgentChoice", "CallRecorder", "choose_agent"]
+__all__ = [
+    "AgentChoice",
+    "CallCore",
+    "CallRecorder",
+    "Caller",
+    "EndedBy",
+    "ScriptedCaller",
+    "choose_agent",
+    "run_text_call",
+]
