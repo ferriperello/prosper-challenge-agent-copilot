@@ -31,4 +31,9 @@ Writes are synchronous. Files are a few KB, so a write takes far less than an au
 
 ## Seed data
 
-`backend/data/agents/scheduler/` is committed: a draft and version 1, both copies of `backend/example_flow.json`, and no layout, so the editor lays it out automatically.
+`backend/data/` is the live store, and git ignores it: autosave, Save and every call write there. The seed lives apart, in the committed `backend/seed/`, in the same layout. Today it holds `scheduler`: a draft and version 1, both copies of `backend/example_flow.json`, and no layout, so the editor lays it out automatically.
+
+- **`seed_if_empty(data, seed)`** (`backend/storage/seed.py`) copies the seed into the data folder at startup, called by `bot.py`, only when the data folder holds no agents. An agent deleted by hand stays deleted.
+- **To reset, or to pick up seeds added later,** stop the backend, delete `backend/data/`, and start it again.
+- **Mocked calls go in the seed too,** under `backend/seed/agents/<id>/calls/`, where `CallLog` reads them once copied.
+- **Tests never read `backend/data/`.** The `data` fixture in `backend/tests/conftest.py` builds the `scheduler` agent from `example_flow.json` in a temporary folder. `test_storage.py` checks the copy rule, and that every seeded agent validates and builds.

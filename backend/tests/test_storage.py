@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from agent_builder import AgentBuilder
-from storage import AgentStore, CallLog, UnknownAgentError, UnknownVersionError
+from agent_builder.validation import validate
+from storage import AgentStore, CallLog, UnknownAgentError, UnknownVersionError, seed_if_empty
 from tools.scheduling import SlotCalendar, scheduling_tools
 
 BACKEND = Path(__file__).parent.parent
@@ -133,12 +134,33 @@ def test_a_call_needs_an_existing_agent(tmp_path):
         CallLog(tmp_path).record("dermatology-intake", {"target": "draft"})
 
 
-# ---- seed data --------------------------------------------------------------
+# ---- seed -------------------------------------------------------------------
+
+# The committed seed, never the app's data folder, which changes as the app is used.
+SEED = BACKEND / "seed"
+TOOLS = scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28)))
 
 
-def test_seeded_scheduler_builds():
-    store = AgentStore(BACKEND / "data")
-    assert "scheduler" in store.list_agents()
+def test_seed_fills_an_empty_data_folder(tmp_path):
+    seed_if_empty(tmp_path / "data", SEED)
+    store = AgentStore(tmp_path / "data")
+    assert store.list_agents() == ["scheduler"]
     assert store.list_versions("scheduler") == [1]
-    tools = scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28)))
-    AgentBuilder.from_dict(store.get_version("scheduler", 1), tools)
+
+
+def test_seed_leaves_a_data_folder_with_agents_alone(tmp_path):
+    # An agent deleted by hand, here the seeded scheduler, must not come back.
+    store = AgentStore(tmp_path)
+    front_desk = store.create_agent("Front Desk", EXAMPLE)
+    seed_if_empty(tmp_path, SEED)
+    assert store.list_agents() == [front_desk]
+
+
+def test_every_seeded_agent_is_valid_and_builds(tmp_path):
+    seed_if_empty(tmp_path, SEED)
+    store = AgentStore(tmp_path)
+    for agent_id in store.list_agents():
+        versions = [store.get_version(agent_id, n) for n in store.list_versions(agent_id)]
+        for graph in [store.get_draft(agent_id), *versions]:
+            assert validate(graph, TOOLS.keys()) == []
+            AgentBuilder.from_dict(graph, TOOLS)

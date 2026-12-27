@@ -5,9 +5,7 @@
 
 # `asyncio.run` runs one async function to the end from ordinary code.
 import asyncio
-import shutil
 from datetime import date
-from pathlib import Path
 # `AsyncMock` is a stand-in object whose calls can be awaited and checked afterwards.
 from unittest.mock import AsyncMock, MagicMock
 
@@ -19,17 +17,14 @@ from runtime.recorder import transcript
 from storage import AgentStore, UnknownAgentError, UnknownVersionError
 from tools.scheduling import SlotCalendar, scheduling_tools
 
-SEED = Path(__file__).parent.parent / "data"
-
 # A Monday, so the calendar's week is December 28 to January 1.
 MONDAY = date(2026, 12, 28)
 
 
 @pytest.fixture
-def store(tmp_path) -> AgentStore:
-    # A copy of the seeded data, so a test never changes the committed files.
-    shutil.copytree(SEED, tmp_path / "data")
-    return AgentStore(tmp_path / "data")
+def store(data) -> AgentStore:
+    # `data` is the scheduler agent in a temporary folder, from conftest.py.
+    return AgentStore(data)
 
 
 @pytest.fixture

@@ -31,8 +31,9 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/tools/` | The tool catalog: scheduling tools over an in-memory calendar. |
 | `backend/runtime/` | Per call: `choose_agent` (which stored graph runs) and `CallRecorder` (the call record). |
 | `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`. |
-| `backend/storage/` | `AgentStore` (drafts, versions, layout) and `CallLog` (call records), as JSON files. |
-| `backend/data/` | The stored agents and their calls. The `scheduler` agent is seeded. |
+| `backend/storage/` | `AgentStore` (drafts, versions, layout) and `CallLog` (call records), as JSON files, and `seed_if_empty`. |
+| `backend/data/` | The live store: agents and their calls. Ignored by git; filled from `backend/seed/` at startup when it holds no agents. Tests never read it. |
+| `backend/seed/` | The committed seed: the `scheduler` agent, in the data folder's layout. |
 | `frontend/src/routes/` | File-based TanStack Router routes. `src/routeTree.gen.ts` is generated from them by the Vite plugin. |
 | `frontend/src/app/<feature>/` | One folder per feature: query hooks (`<feature>.client.ts`), components, MSW handlers (`<feature>.mock.ts`), tests. |
 | `frontend/src/app/editor/` | The editor: the Zustand store (the working copy of an agent), the React Flow canvas, the side panel, and the sync that autosaves, validates and saves versions. |

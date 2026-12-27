@@ -1,14 +1,12 @@
 #
 # Tests for the editor API. Each test runs the routes on a fresh FastAPI app
-# over its own copy of the seed data, through FastAPI's TestClient, which sends
+# over its own data folder (the `data` fixture in conftest.py), through FastAPI's TestClient, which sends
 # requests to the app in memory without starting a server.
 #
 
 import copy
 import json
 
-# `shutil` copies and removes whole folders.
-import shutil
 from datetime import date
 from pathlib import Path
 
@@ -20,14 +18,7 @@ from api import create_router
 from storage import AgentStore
 from tools.scheduling import SlotCalendar, scheduling_tools
 
-SEED = Path(__file__).parent.parent / "data"
 TOOLS = scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28)))
-
-
-@pytest.fixture
-def data(tmp_path) -> Path:
-    shutil.copytree(SEED, tmp_path / "data")
-    return tmp_path / "data"
 
 
 @pytest.fixture
@@ -117,6 +108,17 @@ def test_the_stored_draft_is_exactly_what_was_sent(client, data):
     graph["nodes"][0]["ui_note"] = "kept, though no model names it"
     client.put("/agents/scheduler/draft", json={"graph": graph})
     assert stored_draft(data) == graph
+
+
+def test_saving_the_graph_as_opened_keeps_every_field(client, data):
+    # What autosave does: the editor opens the agent and sends its graph back. The
+    # agent-level fields must survive, even though the file's key order may change.
+    before = stored_draft(data)
+    graph = client.get("/agents/scheduler").json()["graph"]
+    client.put("/agents/scheduler/draft", json={"graph": graph})
+    after = stored_draft(data)
+    assert after == before
+    assert {"persona", "voice_id", "model"} <= after.keys()
 
 
 def test_nulls_are_not_stored(client, data):

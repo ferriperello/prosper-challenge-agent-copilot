@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# ---- App data ----
+# The live store: agents as edited, call records. It starts as a copy of backend/seed/.
+backend/data/
+
 # ---- Python ----
 __pycache__/
 *.py[cod]

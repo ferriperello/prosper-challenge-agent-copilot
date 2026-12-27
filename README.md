@@ -31,6 +31,8 @@ make frontend-install   # npm ci in frontend/
 make dev                # backend on :7860 and editor on http://localhost:5173; Ctrl+C stops both
 ```
 
+Agents and call records live in `backend/data/`, which git ignores. On its first start, the backend fills it from the committed `backend/seed/`, so you begin with the `scheduler` agent. To start over, or to pick up seeds added later, stop the backend, delete `backend/data/`, and start it again.
+
 `make test` runs the backend and frontend tests. After changing a backend route, run `make client` while the backend runs, to regenerate the editor's API client.
 
 Prefer raw `uv`? The same commands without `make`:
@@ -50,7 +52,8 @@ Remember to update the `.env` file accordingly.
 | `backend/agent_builder/` | All agent-building code. `schema.py` = the declarative `AgentConfig` / `Node` / `Edge` contract; `builder.py` = `AgentBuilder`, which loads + validates the JSON and compiles it into a Pipecat Flows graph. |
 | `backend/runtime/` | What a call needs around the agent: which stored graph to run, and the call record. |
 | `frontend/` | The editor: React, MUI, TanStack Router and Query, and an API client generated from the backend's OpenAPI description. |
-| `backend/data/` | Stored agents (draft, saved versions, canvas layout) and their call records, as JSON files. The `scheduler` agent is seeded. |
+| `backend/data/` | Stored agents (draft, saved versions, canvas layout) and their call records, as JSON files. Ignored by git; filled from `backend/seed/` when it holds no agents. |
+| `backend/seed/` | The committed seed: the `scheduler` agent, in the data folder's layout. |
 | `backend/example_flow.json` | The example agent **as data** — a clinic scheduler. The artifact the Phase 2 Composer generates/edits. |
 
 A call runs the agent its start body names, `{"agent_id": ..., "target": "draft" | "latest"}`. Pipecat's `/client` page sends none, so it runs the `scheduler` agent's latest version. See `docs/voice-runtime.md`.

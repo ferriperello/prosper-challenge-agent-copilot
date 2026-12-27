@@ -41,7 +41,7 @@ from pipecat_flows import FlowManager
 from agent_builder import AgentBuilder
 from api import create_router
 from runtime import CallRecorder, choose_agent
-from storage import AgentStore, CallLog
+from storage import AgentStore, CallLog, seed_if_empty
 from tools.scheduling import SlotCalendar, scheduling_tools
 
 # Load .env next to this file, so the bot runs the same from the repo root or backend/.
@@ -52,8 +52,10 @@ load_dotenv(Path(__file__).parent / ".env", override=True)
 # The week starts today, when the server starts.
 TOOLS = scheduling_tools(SlotCalendar.week_from(date.today()))
 
-# Agents, versions and layouts, and the call records, as JSON files.
+# Agents, versions and layouts, and the call records, as JSON files. The data folder
+# is the live store, ignored by git; it starts as a copy of the committed seed.
 DATA = Path(__file__).parent / "data"
+seed_if_empty(DATA, Path(__file__).parent / "seed")
 STORE = AgentStore(DATA)
 CALLS = CallLog(DATA)
 
