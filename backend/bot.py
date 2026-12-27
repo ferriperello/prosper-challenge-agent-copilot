@@ -36,6 +36,8 @@ from pipecat.workers.runner import WorkerRunner
 from pipecat_flows import FlowManager
 
 from agent_builder import AgentBuilder
+from api import create_router
+from storage import AgentStore
 from tools.scheduling import SlotCalendar, scheduling_tools
 
 # Load .env next to this file, so the bot runs the same from the repo root or backend/.
@@ -49,6 +51,9 @@ AGENT_FLOW = Path(__file__).parent / "example_flow.json"
 # One calendar for the whole process, so bookings carry over from call to call.
 # The week starts today, when the server starts.
 TOOLS = scheduling_tools(SlotCalendar.week_from(date.today()))
+
+# Agents, versions, layouts and call records, as JSON files.
+STORE = AgentStore(Path(__file__).parent / "data")
 
 
 transport_params = {
@@ -123,6 +128,9 @@ async def bot(runner_args: RunnerArguments):
 
 
 if __name__ == "__main__":
-    from pipecat.runner.run import main
+    # `app` is the runner's FastAPI app; routes added before `main()` are served
+    # next to the runner's own.
+    from pipecat.runner.run import app, main
 
+    app.include_router(create_router(STORE, TOOLS))
     main()

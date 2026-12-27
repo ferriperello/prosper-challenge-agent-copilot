@@ -23,6 +23,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/agent_builder/validation.py` | `validate`: every issue in an agent, as errors and warnings. |
 | `backend/agent_builder/tool.py` | `Tool`: a function the LLM calls without leaving the node. |
 | `backend/tools/` | The tool catalog: scheduling tools over an in-memory calendar. |
+| `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`. |
 | `backend/storage/` | `AgentStore` (drafts, versions, layout) and `CallLog` (call records), as JSON files. |
 | `backend/data/` | The stored agents and their calls. The `scheduler` agent is seeded. |
 | `backend/tests/` | pytest tests. Run `uv run pytest` in `backend/`. |
@@ -34,6 +35,7 @@ Read the doc that matches the work before changing that area.
 
 | Doc | Read it when you |
 |---|---|
+| [docs/api.md](docs/api.md) | add or change an editor route, or a request or response body |
 | [docs/agent-format.md](docs/agent-format.md) | change the agent JSON format, write an agent, or change how it is compiled |
 | [docs/storage.md](docs/storage.md) | read or write agents, versions, layouts or call records |
 | [docs/tools.md](docs/tools.md) | add or change a tool, or change how tools reach the builder |
