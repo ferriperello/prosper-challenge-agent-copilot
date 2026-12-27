@@ -35,6 +35,8 @@ export interface EditorState {
   activeNode: string | null;
 
   load: (agentId: string, graph: Graph, layout: Layout, issues: Issue[]) => void;
+  // The node a live test call is in, or null when no call runs.
+  setActiveNode: (name: string | null) => void;
   // The latest issues for the current graph; marks whose issue is gone are cleared.
   setIssues: (issues: Issue[]) => void;
   // Marks the error issues' nodes and edges, after a refused Save or call; warnings never mark.
@@ -152,6 +154,8 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         selection: keep ? selection : null,
       });
     },
+
+    setActiveNode: (name) => set({ activeNode: name }),
 
     setIssues: (issues) => {
       const reported = new Set(issues.map(issueKey));

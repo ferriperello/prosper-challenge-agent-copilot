@@ -13,7 +13,8 @@ type Message = { severity: 'success' | 'error'; text: string };
 
 // The editor's header actions: the autosave status and the Save button, which saves a
 // new version or marks what's wrong. Warnings never block a save.
-export function SaveBar({ sync }: { sync: DraftSync }) {
+// `onSaved` runs after a version is saved, so the page can refresh the version list.
+export function SaveBar({ sync, onSaved }: { sync: DraftSync; onSaved?: () => void }) {
   const status = useSaveStatus((s) => s.status);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
@@ -27,6 +28,7 @@ export function SaveBar({ sync }: { sync: DraftSync }) {
           ? { severity: 'error', text: 'Fix the marked errors to save.' }
           : { severity: 'success', text: `Saved as version ${result.version}.` },
       );
+      if (!('issues' in result)) onSaved?.();
     } catch {
       setMessage({ severity: 'error', text: "Couldn't reach the server. Try again." });
     } finally {

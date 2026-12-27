@@ -29,6 +29,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
 )
+from pipecat.processors.frameworks.rtvi import RTVIFunctionCallReportLevel, RTVIObserverParams
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
@@ -69,9 +70,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> Non
     choice = choose_agent(STORE, runner_args.body)
     recorder = CallRecorder(choice)
 
+    # The node the call is in, for a browser that becomes ready after the call entered it.
+    current_node: str | None = None
+
     # A nested function reads `worker` when it runs, not when it's defined, so it
     # can use the worker created further down: `on_node` only runs during the call.
     async def on_node(name: str) -> None:
+        # `nonlocal` lets this nested function assign `current_node` in `run_bot`;
+        # without it, the assignment would create a new local variable instead.
+        nonlocal current_node
+        current_node = name
         recorder.node_entered(name)
         # The editor highlights this node while the call runs.
         await worker.rtvi.send_server_message({"type": "node_changed", "node": name})
@@ -108,8 +116,21 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> Non
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        # RTVI reports a function call to the browser with only its id by default.
+        # FULL adds its name, arguments and result, so the editor's call panel can show
+        # tool calls and transitions in the transcript. `{"*": ...}` sets the level for
+        # every function. Only the editor's test calls use RTVI; phone calls don't.
+        rtvi_observer_params=RTVIObserverParams(function_call_report_level={"*": RTVIFunctionCallReportLevel.FULL}),
         idle_timeout_secs=runner_args.pipeline_idle_timeout_secs,
     )
+
+    # The browser can receive messages only once it says it's ready, which comes after
+    # the WebRTC connection exists. The initial node is entered on connection, so it's
+    # sent again then; otherwise the editor would highlight nothing until the first move.
+    @worker.rtvi.event_handler("on_client_ready")
+    async def on_client_ready(rtvi):
+        if current_node:
+            await rtvi.send_server_message({"type": "node_changed", "node": current_node})
 
     flow_manager = FlowManager(
         llm=llm,

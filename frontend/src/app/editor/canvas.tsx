@@ -13,10 +13,10 @@ import {
   useReactFlow,
   useReactFlowStoreApi,
 } from '@xyflow/react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useEditorStore } from './editor.store';
-import { END, START } from './editor.types';
+import { END, nodesOf, START } from './editor.types';
 import {
   type FlowNode,
   type FlowNodeCache,
@@ -35,8 +35,9 @@ const edgeTypes = { labelled: LabelledEdge };
 const isMarker = (id: string) => id === START || id === END;
 
 // The React Flow canvas. It draws what the store holds and turns every gesture into a
-// store action: React Flow never owns the graph.
-export function Canvas() {
+// store action: React Flow never owns the graph. Read-only, it still pans, zooms and
+// selects, but nothing moves, connects, is added or is deleted.
+export function Canvas({ readOnly = false }: { readOnly?: boolean }) {
   // `useShallow` re-renders only when one of these values changes, not on every store update.
   const { graph, nodeIds, layout, selection, marks, activeNode } = useEditorStore(
     useShallow((s) => ({
@@ -122,7 +123,9 @@ export function Canvas() {
       // Selection lives in the store: one element at a time, no box selection.
       selectionKeyCode={null}
       multiSelectionKeyCode={null}
-      deleteKeyCode={['Backspace', 'Delete']}
+      deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
+      nodesDraggable={!readOnly}
+      nodesConnectable={!readOnly}
       fitView
       fitViewOptions={{ padding: 0.2 }}
       proOptions={{ hideAttribution: true }}
@@ -132,11 +135,32 @@ export function Canvas() {
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#4b5563" />
       <Controls showInteractive={false} />
-      <Panel position="top-left">
-        <AddNodeButton />
-      </Panel>
+      <FollowActiveNode />
+      {!readOnly && (
+        <Panel position="top-left">
+          <AddNodeButton />
+        </Panel>
+      )}
     </ReactFlow>
   );
+}
+
+// Zooms to the card a live call is in each time the call moves, so it stays in sight.
+function FollowActiveNode() {
+  const { fitView } = useReactFlow();
+  // The first card with the active node's name, as edges to a duplicated name go there.
+  const activeId = useEditorStore((s) => {
+    if (s.activeNode === null) return null;
+    const index = nodesOf(s.graph).findIndex((node) => (node.name ?? '') === s.activeNode);
+    return index === -1 ? null : s.nodeIds[index];
+  });
+
+  useEffect(() => {
+    if (activeId)
+      void fitView({ nodes: [{ id: activeId }], duration: 600, maxZoom: 1.1, padding: 0.5 });
+  }, [activeId, fitView]);
+
+  return null;
 }
 
 // Adds a node at the centre of what the user is looking at, moved to the nearest free

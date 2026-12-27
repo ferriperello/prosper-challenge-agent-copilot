@@ -73,6 +73,12 @@ They aren't nodes of the agent. Start is drawn from `initial_node`, and one shar
 - **Cards and edges are `React.memo` components,** so React Flow skips any whose props didn't change. A keystroke in the side panel re-renders the panel and one card. A drag re-renders the moved card.
 - **Measured sizes are kept by the canvas.** React Flow hides a node until it's measured, and treats a new node object without `measured` as unmeasured. The canvas stores sizes from `dimensions` changes and passes them back in.
 
+## During a test call
+
+- **`activeNode`** is the node a live call is in, set by the call panel from the bot's `node_changed` messages. The first card with that name gets the active style: a green border and glow (`ACTIVE_COLOR`), apart from the indigo selection and the red marks, and a "Live" label. On each change, `FollowActiveNode` zooms the canvas to that card. It's cleared when the call ends and when an agent is loaded.
+- **`Canvas readOnly`** turns off dragging, connecting, deleting and "Add node" while a call runs. Panning, zooming and selecting still work. The page sets it from the call panel's `onRunningChange`.
+- **The call panel takes the side panel's place** while it's open ([voice-runtime.md](voice-runtime.md), "The editor's call panel").
+
 ## Colour scheme
 
 React Flow 13's stylesheet declares `color-scheme: light dark` and picks its canvas colours with `light-dark()`, so the canvas would follow the OS mode. The canvas sets `colorScheme: 'dark'`, so it's always dark under the white cards, with light edges (`EDGE_COLOR`) and a light End marker. React Flow 13 has no `colorMode` prop.

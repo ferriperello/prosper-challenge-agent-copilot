@@ -37,6 +37,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `frontend/src/routes/` | File-based TanStack Router routes. `src/routeTree.gen.ts` is generated from them by the Vite plugin. |
 | `frontend/src/app/<feature>/` | One folder per feature: query hooks (`<feature>.client.ts`), components, MSW handlers (`<feature>.mock.ts`), tests. |
 | `frontend/src/app/editor/` | The editor: the Zustand store (the working copy of an agent), the React Flow canvas, the side panel, and the sync that autosaves, validates and saves versions. |
+| `frontend/src/app/call/` | The test call panel: the Pipecat client, starting a call, the live transcript, and the active node. |
 | `frontend/src/client/` | Generated API client. Never edit it; run `make client`. |
 | `frontend/src/shared-theme/` | The MUI theme. |
 | `backend/tests/` | pytest tests. Run `uv run pytest` in `backend/`. |
@@ -53,6 +54,6 @@ Read the doc that matches the work before changing that area.
 | [docs/editor-state.md](docs/editor-state.md) | change the editor's store, canvas or side panel, how the graph maps to React Flow, or how autosave, validation and marks work |
 | [docs/storage.md](docs/storage.md) | read or write agents, versions, layouts or call records |
 | [docs/tools.md](docs/tools.md) | add or change a tool, or change how tools reach the builder |
-| [docs/voice-runtime.md](docs/voice-runtime.md) | change how a call starts, which agent it runs, what the bot sends to the browser, or what a call record holds |
+| [docs/voice-runtime.md](docs/voice-runtime.md) | change how a call starts, which agent it runs, what the bot sends to the browser, what a call record holds, or the editor's call panel |
 
 When a change adds a lasting fact that the code doesn't show quickly (a convention, an invariant, a flow, a trap), add it to the matching doc, or add a doc and a row above.

@@ -36,12 +36,26 @@ The prebuilt `/client` sends no body, so it always runs the scheduler.
 
 - **An agent error after connecting is silent for the caller.** The bot builds the agent after the WebRTC connection exists, inside a background task. If building fails, the browser sees a connected call that never speaks. Validate an agent before starting a call with it.
 
+## The editor's call panel
+
+The editor places test calls from `frontend/src/app/call/`, with `@pipecat-ai/client-js`, `@pipecat-ai/client-react` and `@pipecat-ai/small-webrtc-transport`.
+
+- **One client while the panel is open.** `CallProvider` creates a `PipecatClient` over `SmallWebRTCTransport`, with the microphone on and no camera, when the panel opens, and drops it when the panel closes, which ends the call. The client throws in a browser without WebRTC, so the panel then shows a warning instead.
+- **Starting:** `useTestCall` calls `startBotAndConnect({endpoint: <api>/start, requestData: {transport: "webrtc", body: {agent_id, target}}})`. The transport sends its offer to the session URL built from the `sessionId` that `/start` answers.
+- **A call on the draft is checked first.** `DraftSync.readyForCall()` sends the pending draft, validates what was sent, and marks its errors; with any error, no call starts. A call on `latest` starts at once: a version can't be saved with errors.
+- **`node_changed`** sets the editor store's `activeNode`, which highlights its card. A disconnect, or leaving the editor, clears it.
+- **The transcript** is `usePipecatConversation().messages`: the caller's and the agent's turns, and each function call, with its name, arguments and result. It scrolls to the newest line as it grows.
+- **Typed turns:** while a call is live, the input under the transcript sends text with `usePipecatConversation().sendText`, for testing without a microphone. RTVI's `send-text` handler, on by default, appends it to the LLM context as the caller's turn and runs the LLM at once, so the agent answers out loud. A typed turn lands in the call record's transcript like a spoken one.
+- **The canvas is read-only while a call runs,** from the check until the call ends, because the bot loaded its graph at the start and won't follow edits.
+
 ## Talking to the browser during a call
 
 - **RTVI is on by default.** `PipelineWorker` adds an RTVI processor and observer to every pipeline, and exposes the processor as `worker.rtvi`.
 - **Transcripts come for free.** The RTVI observer sends the user's transcriptions and the bot's output to the client.
+- **Function calls are reported in full.** By default RTVI sends only a function call's id. `bot.py` sets `function_call_report_level={"*": FULL}`, so every function call, tool or edge, reaches the browser with its name, arguments and result. Only the editor's test calls use RTVI; a production setup facing real callers would choose a level per function, or none.
 - **Custom messages:** `worker.rtvi.send_server_message(data)` sends any JSON to the client, which receives it as a server message in `@pipecat-ai/client-js` and `@pipecat-ai/client-react`.
-- **Node changes:** the bot sends `{"type": "node_changed", "node": "<node name>"}` once for the initial node when the client connects, then on every transition. The builder awaits its `on_node` callback in each edge handler, before Pipecat Flows moves the call to the target, so the message arrives while the LLM's function call is being handled, before the new node's first reply.
+- **Node changes:** the bot sends `{"type": "node_changed", "node": "<node name>"}` on every transition, and sends the current node again when the client reports ready (RTVI's `on_client_ready`). The builder awaits its `on_node` callback in each edge handler, before Pipecat Flows moves the call to the target, so the message arrives while the LLM's function call is being handled, before the new node's first reply.
+- **Messages sent before the client is ready can be lost.** The initial node is entered on `on_client_connected`, when the WebRTC connection exists but the browser may not have opened its data channel yet, so that first message may never arrive. Sending the current node on `on_client_ready` covers it.
 
 ## The call record
 

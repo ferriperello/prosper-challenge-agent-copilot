@@ -22,6 +22,10 @@ class DOMMatrixReadOnlyStub {
 }
 window.DOMMatrixReadOnly = DOMMatrixReadOnlyStub as unknown as typeof DOMMatrixReadOnly;
 
+// jsdom can't make URLs for Blobs; Pipecat's WebRTC transport makes one for its audio
+// worklet as soon as it's imported. No test plays audio.
+URL.createObjectURL = vi.fn(() => 'blob:stub');
+
 // One MSW server for every test; each test adds its handlers with `server.use(...)`.
 export const server = setupServer();
 

@@ -77,6 +77,20 @@ export class DraftSync {
     return this.queue;
   }
 
+  // Before a call on the draft: sends what's pending, validates what was sent, and
+  // marks its errors. Resolves to whether the draft can run.
+  async readyForCall(): Promise<boolean> {
+    await this.flush();
+    if (this.failed) throw new Error("The draft couldn't be saved.");
+    // What the bot will load: the draft as last sent.
+    const graph = this.sent.graph;
+    const issues = await this.api.validate(graph);
+    applyIfCurrent(graph, issues);
+    const errors = issues.filter((issue) => issue.severity === 'error');
+    if (errors.length) useEditorStore.getState().markIssues(errors);
+    return errors.length === 0;
+  }
+
   // Saves the draft as a new version. A refusal marks its errors on the canvas.
   async save(): Promise<SaveResult> {
     await this.flush();

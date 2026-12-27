@@ -271,3 +271,12 @@ describe('issues and marks', () => {
     expect(store().marks).toEqual([]);
   });
 });
+
+describe('active node', () => {
+  it('follows the call, and clears when the agent is opened again', () => {
+    store().setActiveNode('offer_times');
+    expect(store().activeNode).toBe('offer_times');
+    load();
+    expect(store().activeNode).toBeNull();
+  });
+});

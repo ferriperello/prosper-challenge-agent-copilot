@@ -146,4 +146,22 @@ describe('DraftSync', () => {
     await vi.advanceTimersByTimeAsync(VALIDATE_MS);
     expect(store().marks).toEqual([]);
   });
+
+  it('lets a call run on a draft without errors, after sending what was pending', async () => {
+    store().updateAgent({ name: 'Riverside Clinic' });
+    await expect(sync.readyForCall()).resolves.toBe(true);
+    expect(api.saveDraft).toHaveBeenCalledTimes(1);
+    expect(api.validate).toHaveBeenCalledWith(store().graph);
+    expect(api.saveDraft.mock.invocationCallOrder[0]).toBeLessThan(
+      api.validate.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('refuses a call on a draft with errors, and marks them', async () => {
+    const unreachable: Issue = { ...missingPrompt, severity: 'warning', message: 'Unreachable.' };
+    api.validate.mockResolvedValueOnce([missingPrompt, unreachable]);
+    await expect(sync.readyForCall()).resolves.toBe(false);
+    expect(store().marks).toEqual([missingPrompt]);
+    expect(store().issues).toEqual([missingPrompt, unreachable]);
+  });
 });
