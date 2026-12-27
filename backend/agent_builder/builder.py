@@ -17,42 +17,44 @@ from loguru import logger
 from pipecat_flows import FlowManager, FlowsFunctionSchema, NodeConfig
 
 from .schema import AgentConfig, Edge, Node
+from .validation import Issue, check_graph, check_shape, has_errors
+
+
+# `class X(ValueError)` makes X a subclass of ValueError, so existing
+# `except ValueError` handlers still catch it.
+class InvalidAgentError(ValueError):
+    """Raised when an agent with errors is built; carries every issue found."""
+
+    def __init__(self, issues: list[Issue]):
+        # `super().__init__(...)` runs the parent class's constructor, which sets the message.
+        super().__init__("; ".join(i.message for i in issues if i.severity == "error"))
+        self.issues = issues
 
 
 class AgentBuilder:
     """Builds a runnable Pipecat Flows graph from a declarative AgentConfig."""
 
     def __init__(self, config: AgentConfig):
+        # An AgentBuilder exists only for a graph without errors.
+        issues = check_graph(config)
+        if has_errors(issues):
+            raise InvalidAgentError(issues)
         self.config = config
         self._nodes_by_name = {n.name: n for n in config.nodes}
-        self._validate()
 
     # ---- loading -----------------------------------------------------------
     @classmethod
     def from_dict(cls, data: dict) -> "AgentBuilder":
+        # Shape errors stop here, before from_dict can raise KeyError.
+        issues = check_shape(data)
+        if has_errors(issues):
+            raise InvalidAgentError(issues)
         return cls(AgentConfig.from_dict(data))
 
     @classmethod
     def from_json(cls, path: Union[str, Path]) -> "AgentBuilder":
         data = json.loads(Path(path).read_text())
         return cls.from_dict(data)
-
-    # ---- validation --------------------------------------------------------
-    def _validate(self) -> None:
-        names = set(self._nodes_by_name)
-        if not names:
-            raise ValueError("Agent has no nodes.")
-        if self.config.initial_node not in names:
-            raise ValueError(
-                f"initial_node '{self.config.initial_node}' is not a defined node."
-            )
-        for node in self.config.nodes:
-            for edge in node.edges:
-                if edge.target not in names:
-                    raise ValueError(
-                        f"Edge '{edge.function}' in node '{node.name}' targets "
-                        f"unknown node '{edge.target}'."
-                    )
 
     # ---- compilation -------------------------------------------------------
     def build_initial_node(self) -> NodeConfig:

@@ -40,10 +40,34 @@ An agent is a JSON document describing a conversation as a graph. Each **node** 
 - When the LLM calls an edge's tool, the handler stores the arguments in `flow_manager.state`, and the call moves to the target node.
 - Nodes are compiled one at a time, when the call reaches them, not all at the start.
 
+## Validation
+
+`validate(data)` in `backend/agent_builder/validation.py` takes an agent as a raw dict and returns every issue it finds, without raising. Each issue has a severity, a message, and the node and edge function it concerns, when it concerns one. `has_errors(issues)` says whether any issue is an error.
+
+It runs in two stages:
+1. **Shape:** the fields and container types that `AgentConfig.from_dict` needs. A required string field counts as missing when it's absent, not a string, or empty.
+2. **Graph:** rules over the typed agent. They run only when the shape stage finds nothing, so while a field is missing, only shape issues are listed.
+
+**Errors** (an agent with any of these can't be built):
+- a missing `name`, `initial_node` or `nodes` list; a node without `name`; an edge without `function`, `description` or `target`;
+- `edges` that isn't a list, `properties` that isn't an object, `required` that isn't a list;
+- no nodes at all;
+- `initial_node` naming no node;
+- two nodes with the same name;
+- an edge whose `target` names no node;
+- two edges in one node with the same `function`;
+- a `function` that doesn't match `^[a-zA-Z0-9_-]{1,64}$`, the names OpenAI accepts for tools;
+- a `required` entry missing from the edge's `properties`;
+- a node with no edges that doesn't have `end: true`.
+
+**Warnings** (reported, but the agent can still be built):
+- a node that no path from `initial_node` reaches;
+- no node with `end: true` reachable from `initial_node`.
+
+**The builder refuses errors.** `AgentBuilder.from_dict` checks the shape before reading the dict, and the constructor checks the graph. Either raises `InvalidAgentError`, a subclass of `ValueError` whose `issues` holds every issue found.
+
 ## Traps
 
-- **Node names must be unique.** The builder looks nodes up through a dict keyed by name, so a duplicate silently replaces the earlier node.
-- **Unknown keys are ignored.** Each `from_dict` reads only the fields above. A misspelled key raises no error and has no effect.
-- **A missing required field raises `KeyError`**, from `from_dict`, before validation runs.
-- **Validation is minimal today.** It checks that there is at least one node, that `initial_node` exists, and that every edge target exists. It stops at the first problem.
+- **Unknown keys are ignored.** Each `from_dict` reads only the fields above. A misspelled optional key raises no error and has no effect.
+- **`AgentConfig.from_dict` doesn't validate.** Called directly on a dict with a missing field, it raises `KeyError`. Go through `validate` or `AgentBuilder.from_dict` instead.
 - **Collected values don't reach later prompts.** They're stored in `flow_manager.state`, but no node's prompt reads them. The LLM only remembers them from the conversation.
