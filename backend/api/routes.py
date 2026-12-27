@@ -35,7 +35,9 @@ from .models import (
 
 def create_router(store: AgentStore, tools: Mapping[str, Tool]) -> APIRouter:
     """Routes for listing, creating, editing, validating and versioning agents."""
-    router = APIRouter()
+    # Each OpenAPI operation is named after its route function, such as
+    # `list_agents`, so the generated TypeScript client gets `listAgents`.
+    router = APIRouter(generate_unique_id_function=lambda route: route.name)
 
     def issues_of(graph: dict) -> list[IssueModel]:
         return [IssueModel(**asdict(issue)) for issue in validate(graph, tools.keys())]

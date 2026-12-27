@@ -167,3 +167,9 @@ def test_list_tools(client):
     tools = client.get("/tools").json()
     assert [t["name"] for t in tools] == ["check_availability", "book_slot"]
     assert tools[1]["required"] == ["slot", "full_name"]
+
+
+def test_operations_are_named_after_their_functions(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    assert paths["/agents"]["get"]["operationId"] == "list_agents"
+    assert paths["/agents/{agent_id}/draft"]["put"]["operationId"] == "save_draft"

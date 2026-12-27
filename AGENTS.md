@@ -4,12 +4,18 @@ Voice AI for healthcare scheduling. An agent is a graph of nodes (Pipecat Flows)
 
 ## Run
 
-From the repo root, with Python 3.11+ and `uv`:
+From the repo root, with Python 3.11+ and `uv`, and Node.js with npm for the editor:
 
 ```bash
-make install   # create backend/.venv from uv.lock
-make run       # start the voice agent, then open http://localhost:7860/client
+make install            # create backend/.venv from uv.lock
+make run                # start the voice agent, then open http://localhost:7860/client
+make frontend-install   # install the editor's packages from frontend/package-lock.json
+make dev                # backend and editor together; the editor is at http://localhost:5173
+make test               # backend and frontend tests
+make client             # regenerate frontend/src/client; the backend must be running
 ```
+
+In `frontend/`: `npm run lint` checks lint and format with Biome, and `npm run format` fixes them.
 
 Secrets go in `backend/.env` (copy `backend/.env.example`).
 
@@ -27,6 +33,10 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`. |
 | `backend/storage/` | `AgentStore` (drafts, versions, layout) and `CallLog` (call records), as JSON files. |
 | `backend/data/` | The stored agents and their calls. The `scheduler` agent is seeded. |
+| `frontend/src/routes/` | File-based TanStack Router routes. `src/routeTree.gen.ts` is generated from them by the Vite plugin. |
+| `frontend/src/app/<feature>/` | One folder per feature: query hooks (`<feature>.client.ts`), components, MSW handlers (`<feature>.mock.ts`), tests. |
+| `frontend/src/client/` | Generated API client. Never edit it; run `make client`. |
+| `frontend/src/shared-theme/` | The MUI theme. |
 | `backend/tests/` | pytest tests. Run `uv run pytest` in `backend/`. |
 | `backend/example_flow.json` | An example agent: a clinic scheduler. |
 
