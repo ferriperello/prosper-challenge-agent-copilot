@@ -99,6 +99,18 @@ describe('test call', () => {
     expect(screen.getByRole('button', { name: 'Latest version' })).toBeDisabled();
   });
 
+  it('shows which target is chosen', async () => {
+    await openCallPanel();
+    const draft = screen.getByRole('button', { name: 'Draft' });
+    const latest = screen.getByRole('button', { name: 'Latest version' });
+    expect(draft).toHaveAttribute('aria-pressed', 'true');
+    expect(latest).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(latest);
+    expect(latest).toHaveAttribute('aria-pressed', 'true');
+    expect(draft).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('starts a call on the latest version without checking the draft', async () => {
     await openCallPanel({ issues: [noPrompt] });
     await userEvent.click(screen.getByRole('button', { name: 'Latest version' }));

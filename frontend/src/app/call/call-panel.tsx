@@ -21,9 +21,30 @@ import { MessageInput } from './message-input';
 import { Transcript } from './transcript';
 import { useTestCall } from './use-test-call';
 
+// The chosen target is filled with the primary colour; one you can pick is outlined
+// in it; one you can't pick yet is grey and dashed.
+const targetStyles = {
+  '& .MuiToggleButton-root': {
+    color: 'primary.main',
+    borderColor: 'primary.main',
+    '&.Mui-selected, &.Mui-selected:hover': {
+      bgcolor: 'primary.main',
+      color: 'primary.contrastText',
+    },
+    '&.Mui-disabled': { color: 'text.disabled', borderColor: 'divider', borderStyle: 'dashed' },
+    // During a call both are disabled; the one running stays filled, a little faded.
+    '&.Mui-selected.Mui-disabled': {
+      bgcolor: 'primary.main',
+      color: 'primary.contrastText',
+      borderStyle: 'solid',
+      opacity: 0.6,
+    },
+  },
+} as const;
+
 const statusText = (state: CallState, error: string | null): string =>
   ({
-    idle: 'Talk to the agent through your microphone.',
+    idle: 'Talk to the agent through your microphone, or type below.',
     checking: 'Checking the draft…',
     refused: 'Fix the marked errors to call.',
     connecting: 'Connecting…',
@@ -80,12 +101,20 @@ function CallPanelBody({ agentId, sync, hasVersions, onClose, onRunningChange }:
         disabled={busy}
         onChange={(_, value: CallTarget | null) => value && setTarget(value)}
         aria-label="What the call runs"
+        sx={targetStyles}
       >
         <ToggleButton value="draft">Draft</ToggleButton>
-        {/* A span keeps the tooltip working on a disabled button. */}
+        {/* A span keeps the tooltip working on a disabled button. The group can't
+            reach a button inside it, so this one gets its state and click itself. */}
         <Tooltip title={hasVersions ? '' : 'Save a version first'}>
           <span style={{ flex: 1, display: 'flex' }}>
-            <ToggleButton value="latest" disabled={!hasVersions || busy} sx={{ flex: 1 }}>
+            <ToggleButton
+              value="latest"
+              selected={target === 'latest'}
+              onChange={() => setTarget('latest')}
+              disabled={!hasVersions || busy}
+              sx={{ flex: 1 }}
+            >
               Latest version
             </ToggleButton>
           </span>
