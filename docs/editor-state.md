@@ -8,6 +8,28 @@ How the editor in `frontend/src/app/editor/` holds the agent you're editing, and
 - **The store holds the graph in our own format** ([agent-format.md](agent-format.md)), not React Flow's nodes and edges. React Flow's are derived from it on every render (`graph-to-flow.ts`), so there is one copy of the graph, in the shape the backend stores and validates.
 - **When the graph changes on the server** (a rewrite, for example), `setGraph` replaces the store's graph. Nodes whose name still matches keep their id, so the selection survives.
 
+## Autosave, validation and Save
+
+`DraftSync` (`draft-sync.ts`) keeps the backend's draft in step with the store. The editor route creates one per opened agent, starts it after `load`, and stops it when the editor closes. It reaches the backend only through `DraftApi`, which `draft-api.ts` builds from the generated client.
+
+- **Changes are found by identity.** Every action replaces the graph or layout it edits, so the sync compares the store's objects with the last ones sent. An edit undone by hand still counts as a change.
+- **Autosave runs every 30 seconds** and sends `PUT /agents/{id}/draft` with only the fields that changed. Dragging a card sends only `layout`, so it can't overwrite a graph that changed elsewhere.
+- **`flush()` sends the pending draft at once** and resolves when the backend answers. Save calls it first. A test call or any other feature that reads the stored draft must call it first too.
+- **Leaving the editor sends what's pending:** `stop()` flushes without waiting. It takes the store's contents at that moment, because the next editor may load another agent before the request runs. A page refresh can still lose up to 30 seconds of edits.
+- **Draft saves run one at a time,** in order, so an older body never lands after a newer one.
+- **A failed draft save stays pending.** The status shows "Couldn't save", and the next tick sends the same changes again.
+- **Live validation runs one second after the last graph change** (`POST /agents/validate`), not on every keystroke. Layout changes don't validate.
+- **Issues for a stale graph are dropped.** An answer reaches the store only if the store still holds the graph it was asked about; the answer for the newer graph follows.
+- **The status** (`saved`, `unsaved`, `saving`, `failed`) lives in its own small store, `useSaveStatus`, which the header reads.
+
+### Issues and marks
+
+- **An unnamed node's issues name it `""`,** so the strip can select it and a mark lands on its card.
+- **`issues` is always the full list,** from the agent's load, each draft save, each validation and a refused Save. The strip under the canvas shows it, errors first. Clicking an issue selects its edge, its node, or nothing for an issue about the agent.
+- **`marks` are the errors of a refused Save,** set by `markIssues`. Warnings never mark, and never block a save.
+- **A mark clears as soon as its issue stops being reported.** `setIssues` keeps only the marks still in the new list, matched on node, function and message. With live validation, a fix clears its mark about a second later.
+- **Where a mark lands:** an issue with a function marks that edge when the node has an edge with that function. Otherwise, as for a tool or an issue about the node itself, it marks the node's card. A duplicated name marks every card with that name.
+
 ## Edits go through actions
 
 Components never change the graph directly: every edit is a store action, and each action keeps the graph consistent.
@@ -40,6 +62,7 @@ They aren't nodes of the agent. Start is drawn from `initial_node`, and one shar
 - **Branches share a column.** dagre ranks each node by its longest path from Start. The targets of one node's edges land in the same column, stacked and ordered to cross as few edges as possible.
 - **A merge comes after the longest branch** that leads into it.
 - **Loops don't break the layout.** dagre turns a back-edge around internally, so a step that leads back to an earlier node still lays out left to right.
+- **dagre's node keys carry a prefix** (`node:<name>`), because dagre crashes on an edge from an empty key, and a draft may hold an unnamed node. Edges to a node that doesn't exist, including a missing start node, are left out of the layout.
 - **dagre writes each node's position into the object passed to `setNode`,** so every node needs its own object. A shared one stacks every card on one spot. Dragging calls `moveNode`, which writes the position under the node's name.
 
 ## Keeping re-renders small
@@ -56,12 +79,15 @@ React Flow 13's stylesheet declares `color-scheme: light dark` and picks its can
 
 ## Side panel
 
-Fields write to the store as you type. The node name, edge function name, field names and allowed values commit on blur or Enter instead, because they're references or parsed lists: a half-typed name would be a real rename. Each panel is keyed by its selection, so a draft never carries over to another node.
+Fields write to the store as you type. The node name, edge function name, field names and allowed values commit on blur or Enter instead, because they're references or parsed lists: a half-typed name would be a real rename. Each panel is keyed by its selection, so a draft never carries over to another node. The fields the validator requires (the agent's and a node's name, and an edge's function, condition and target) are MUI `required` fields, so their label ends with an asterisk. In tests, find them by role and name (`getByRole('textbox', { name: 'Name' })`): the label's text includes the asterisk, the accessible name doesn't.
 
 ## Tests
 
 - `editor.store.test.ts` covers the actions.
 - `graph-to-flow.test.ts` covers the mapping.
-- `editor.test.tsx` renders the editor route with MSW.
+- `draft-sync.test.ts` covers autosave, flush, validation and Save, with fake timers and a mocked `DraftApi`.
+- `editor.test.tsx` renders the editor route with MSW. It needs handlers for the draft and validate routes, because the editor calls them on its own.
+
+The test setup unmounts before it resets the MSW handlers: a closing editor sends its pending draft to the test's handlers.
 
 jsdom doesn't lay out, so the test setup stubs `ResizeObserver` and `DOMMatrixReadOnly`. React Flow then renders cards but no edges. Select a card with `fireEvent.click`: a full mouse sequence starts React Flow's drag, which needs a real window.

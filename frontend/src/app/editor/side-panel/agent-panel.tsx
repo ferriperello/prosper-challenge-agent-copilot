@@ -18,6 +18,7 @@ export function AgentPanel() {
     <Stack spacing={2}>
       <Typography variant="h2">Agent</Typography>
       <TextField
+        required
         label="Name"
         value={name ?? ''}
         onChange={(e) => updateAgent({ name: e.target.value })}

@@ -38,6 +38,8 @@ class Issue:
     severity: Severity
     message: str
     # `str | None` means "a string, or None": None when the issue is not about one node.
+    # A node with a blank name is reported by its name as stored, or "" when it has none,
+    # so the editor can still find it.
     node: str | None = None
     # The edge function the issue is about, when it is about one edge.
     function: str | None = None
@@ -82,13 +84,15 @@ def check_shape(data: dict) -> list[Issue]:
             issues.append(_missing(f"Node {position} is not an object."))
             continue
         name = node.get("name")
+        # The name the editor knows this node by; a conditional expression reads `a if test else b`.
+        ref = name if isinstance(name, str) else ""
+        label = f"Node {position}" if _blank(name) else name
         if _blank(name):
-            issues.append(_missing(f"Node {position} has no 'name'."))
-            name = None
-        issues.extend(_check_edges_shape(node.get("edges", []), name or f"Node {position}", name))
+            issues.append(_missing(f"Node {position} has no 'name'.", ref))
+        issues.extend(_check_edges_shape(node.get("edges", []), label, ref))
         tools = node.get("tools", [])
         if not isinstance(tools, list) or not all(isinstance(x, str) for x in tools):
-            issues.append(_missing(f"'{name or f'Node {position}'}' has 'tools' that is not a list of names.", name))
+            issues.append(_missing(f"'{label}' has 'tools' that is not a list of names.", ref))
     return issues
 
 

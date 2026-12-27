@@ -59,7 +59,10 @@ export function Canvas() {
     () => toFlowNodes({ graph, nodeIds, layout, selection, marks, activeNode }, measured, cache),
     [graph, nodeIds, layout, selection, marks, activeNode, measured, cache],
   );
-  const edges = useMemo(() => toFlowEdges(graph, nodeIds, selection), [graph, nodeIds, selection]);
+  const edges = useMemo(
+    () => toFlowEdges(graph, nodeIds, selection, marks),
+    [graph, nodeIds, selection, marks],
+  );
 
   const onNodesChange = useCallback(
     (changes: NodeChangeset<FlowNode>) => {

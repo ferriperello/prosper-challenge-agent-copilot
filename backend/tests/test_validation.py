@@ -53,8 +53,14 @@ def test_missing_nodes_list(agent):
 
 
 def test_node_without_name(agent):
+    # The issue names the node as "", so the editor can find the unnamed node.
     del agent["nodes"][1]["name"]
-    assert validate(agent, TOOLS.keys()) == [Issue("error", "Node 2 has no 'name'.")]
+    assert validate(agent, TOOLS.keys()) == [Issue("error", "Node 2 has no 'name'.", "")]
+
+
+def test_node_with_blank_name_keeps_its_name(agent):
+    agent["nodes"][1]["name"] = "  "
+    assert validate(agent, TOOLS.keys()) == [Issue("error", "Node 2 has no 'name'.", "  ")]
 
 
 def test_edge_without_target(agent):

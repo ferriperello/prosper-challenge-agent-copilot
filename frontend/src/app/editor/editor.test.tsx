@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { AgentDetail, AgentGraph, ToolInfo } from 'client/types.gen';
+import type { AgentDetail, AgentGraph, IssueModel, ToolInfo } from 'client/types.gen';
 import { HttpResponse, http } from 'msw';
 import { renderApp } from 'tests/render-app';
 import { server } from 'tests/setup';
@@ -35,6 +35,8 @@ beforeEach(() => {
   server.use(
     http.get(`${api}/agents/scheduler`, () => HttpResponse.json(detail)),
     http.get(`${api}/tools`, () => HttpResponse.json(tools)),
+    http.put(`${api}/agents/scheduler/draft`, () => HttpResponse.json({ issues: [] })),
+    http.post(`${api}/agents/validate`, () => HttpResponse.json({ issues: [] })),
   );
 });
 
@@ -57,7 +59,7 @@ describe('editor', () => {
     // A plain click: a full mouse sequence starts React Flow's drag, which needs a real window.
     fireEvent.click(await screen.findByText('offer_times'));
 
-    const name = await screen.findByLabelText('Name');
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await userEvent.clear(name);
     await userEvent.type(name, 'pick_slot{Enter}');
 
@@ -79,5 +81,71 @@ describe('editor', () => {
       .closest('.MuiAutocomplete-root') as HTMLElement;
     expect(within(toolsField).getByText('check_availability')).toBeInTheDocument();
     expect(within(toolsField).getByText('book_slot')).toBeInTheDocument();
+  });
+
+  it('marks the faulty card when Save is refused, and lists the issue', async () => {
+    const issue: IssueModel = {
+      severity: 'error',
+      message: 'Node "offer_times" has no task message.',
+      node: 'offer_times',
+      function: null,
+    };
+    server.use(
+      http.post(`${api}/agents/scheduler/versions`, () =>
+        HttpResponse.json({ issues: [issue] }, { status: 422 }),
+      ),
+    );
+    renderApp('/agents/scheduler');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Save version' }));
+
+    expect(await screen.findByText('Fix the marked errors to save.')).toBeInTheDocument();
+    expect(screen.getByText('1 error')).toBeInTheDocument();
+    expect(useEditorStore.getState().marks).toEqual([issue]);
+
+    // Clicking the issue selects its node, and the side panel shows it.
+    await userEvent.click(screen.getByText(issue.message));
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('offer_times');
+  });
+
+  it('shows the saved version number', async () => {
+    server.use(
+      http.post(`${api}/agents/scheduler/versions`, () =>
+        HttpResponse.json({ version: 2 }, { status: 201 }),
+      ),
+    );
+    renderApp('/agents/scheduler');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Save version' }));
+    expect(await screen.findByText('Saved as version 2.')).toBeInTheDocument();
+    expect(screen.getByText('All changes saved')).toBeInTheDocument();
+  });
+
+  it('marks the fields the validator requires with an asterisk', async () => {
+    renderApp('/agents/scheduler');
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    expect(name).toBeRequired();
+    expect(screen.getByRole('textbox', { name: 'Persona' })).not.toBeRequired();
+    expect(document.querySelector(`label[for="${name.id}"]`)).toHaveTextContent(/\*$/);
+  });
+
+  it('selects an unnamed node from its issue', async () => {
+    const unnamed = structuredClone(detail);
+    nodesOf(unnamed.graph)[3].name = '';
+    const issue: IssueModel = {
+      severity: 'error',
+      message: "Node 4 has no 'name'.",
+      node: '',
+      function: null,
+    };
+    server.use(
+      http.get(`${api}/agents/scheduler`, () => HttpResponse.json({ ...unnamed, issues: [issue] })),
+    );
+    renderApp('/agents/scheduler');
+
+    await userEvent.click(await screen.findByText(issue.message));
+    const { selection, nodeIds } = useEditorStore.getState();
+    expect(selection).toEqual({ kind: 'node', id: nodeIds[3] });
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('');
   });
 });

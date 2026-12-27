@@ -1,13 +1,16 @@
 import { Box } from '@mui/material';
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getBezierPath } from '@xyflow/react';
 import { memo } from 'react';
-import { EDGE_COLOR, EDGE_SELECTED_COLOR } from './graph-to-flow';
+import { EDGE_COLOR, EDGE_MARKED_COLOR, EDGE_SELECTED_COLOR } from './graph-to-flow';
 
 // An edge with its condition as a small HTML label, wrapped to two lines, so long
 // descriptions stay readable instead of running across the canvas.
 export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
   const [path, labelX, labelY] = getBezierPath(props);
-  const { label, selected, markerEnd, style } = props;
+  const { label, selected, markerEnd, style, data } = props;
+  // A mark from a refused Save wins over the selection, so the error stays visible.
+  const marked = Boolean(data?.marked);
+  const stroke = marked ? EDGE_MARKED_COLOR : selected ? EDGE_SELECTED_COLOR : EDGE_COLOR;
   return (
     <>
       <BaseEdge
@@ -15,8 +18,8 @@ export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
         markerEnd={markerEnd}
         style={{
           ...style,
-          stroke: selected ? EDGE_SELECTED_COLOR : EDGE_COLOR,
-          strokeWidth: selected ? 2.5 : 2,
+          stroke,
+          strokeWidth: selected || marked ? 2.5 : 2,
         }}
       />
       {label && (
@@ -34,8 +37,8 @@ export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
               lineHeight: 1.35,
               color: 'text.secondary',
               bgcolor: 'background.paper',
-              border: 1,
-              borderColor: selected ? 'primary.main' : 'divider',
+              border: marked ? 2 : 1,
+              borderColor: marked ? 'error.main' : selected ? 'primary.main' : 'divider',
               borderRadius: 1,
               display: '-webkit-box',
               WebkitLineClamp: 2,

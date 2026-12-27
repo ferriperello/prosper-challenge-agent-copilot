@@ -45,12 +45,14 @@ export function EdgePanel({ source, function: fn }: { source: NodeId; function: 
     <Stack spacing={2}>
       <Typography variant="h2">Edge</Typography>
       <CommitField
+        required
         label="Function"
         helperText="The tool name the LLM calls to take this edge. Saved on Enter or when you leave the field."
         value={edge.function ?? ''}
         onCommit={(value) => update({ function: value })}
       />
       <TextField
+        required
         label="Condition"
         helperText="When the LLM should take this edge. Shown on the canvas."
         multiline
@@ -60,6 +62,7 @@ export function EdgePanel({ source, function: fn }: { source: NodeId; function: 
       />
       <TextField
         select
+        required
         label="Goes to"
         value={edge.target ?? ''}
         onChange={(e) => update({ target: e.target.value })}

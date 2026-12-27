@@ -1,6 +1,6 @@
 import scheduler from '../../../../backend/example_flow.json';
 import { useEditorStore } from './editor.store';
-import { edgesOf, type Graph, nodesOf, START } from './editor.types';
+import { edgesOf, type Graph, type Issue, nodesOf, START } from './editor.types';
 
 const store = () => useEditorStore.getState();
 const find = (name: string) => nodesOf(store().graph).find((n) => n.name === name);
@@ -232,5 +232,42 @@ describe('setGraph', () => {
 
     expect(idOf('offer_times')).toBe(id);
     expect(store().selection).toEqual({ kind: 'node', id });
+  });
+});
+
+describe('issues and marks', () => {
+  const missingTarget: Issue = {
+    severity: 'error',
+    message: 'Edge "select_time" goes to "confirmation", which is not a node.',
+    node: 'offer_times',
+    function: 'select_time',
+  };
+  const noPrompt: Issue = {
+    severity: 'warning',
+    message: 'Node has no task message.',
+    node: 'confirm',
+    function: null,
+  };
+
+  it('marks only the errors of a refused Save', () => {
+    store().markIssues([missingTarget, noPrompt]);
+    expect(store().marks).toEqual([missingTarget]);
+  });
+
+  it('keeps a mark while it is still reported, and clears it once fixed', () => {
+    store().markIssues([missingTarget]);
+
+    store().setIssues([{ ...missingTarget }, noPrompt]);
+    expect(store().marks).toEqual([missingTarget]);
+    expect(store().issues).toHaveLength(2);
+
+    store().setIssues([noPrompt]);
+    expect(store().marks).toEqual([]);
+  });
+
+  it('starts every opened agent without marks', () => {
+    store().markIssues([missingTarget]);
+    load();
+    expect(store().marks).toEqual([]);
   });
 });

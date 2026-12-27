@@ -26,8 +26,9 @@ window.DOMMatrixReadOnly = DOMMatrixReadOnlyStub as unknown as typeof DOMMatrixR
 export const server = setupServer();
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+// Unmount first: an editor sends its pending draft as it closes, to the test's handlers.
 afterEach(() => {
-  server.resetHandlers();
   cleanup();
+  server.resetHandlers();
 });
 afterAll(() => server.close());

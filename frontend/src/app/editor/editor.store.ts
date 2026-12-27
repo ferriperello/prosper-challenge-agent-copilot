@@ -35,6 +35,10 @@ export interface EditorState {
   activeNode: string | null;
 
   load: (agentId: string, graph: Graph, layout: Layout, issues: Issue[]) => void;
+  // The latest issues for the current graph; marks whose issue is gone are cleared.
+  setIssues: (issues: Issue[]) => void;
+  // Marks the error issues' nodes and edges, after a refused Save or call; warnings never mark.
+  markIssues: (issues: Issue[]) => void;
   // Replaces the graph, such as after a rewrite on the server; ids of nodes whose name
   // still matches are kept, so the selection survives.
   setGraph: (graph: Graph) => void;
@@ -80,6 +84,9 @@ export function uniqueName(base: string, taken: Iterable<string>): string {
   while (used.has(`${base}_${n}`)) n++;
   return `${base}_${n}`;
 }
+
+// Issues have no id; the same node, function and message is the same issue.
+const issueKey = (issue: Issue) => `${issue.node ?? ''}|${issue.function ?? ''}|${issue.message}`;
 
 // Function names must be valid tool names: letters, digits and underscores.
 const toFunctionPart = (name: string) => name.replace(/[^A-Za-z0-9_]+/g, '_') || 'node';
@@ -145,6 +152,13 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         selection: keep ? selection : null,
       });
     },
+
+    setIssues: (issues) => {
+      const reported = new Set(issues.map(issueKey));
+      const marks = get().marks.filter((mark) => reported.has(issueKey(mark)));
+      set({ issues, ...(marks.length !== get().marks.length ? { marks } : {}) });
+    },
+    markIssues: (issues) => set({ marks: issues.filter((issue) => issue.severity === 'error') }),
 
     select: (selection) => set({ selection }),
 

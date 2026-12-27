@@ -62,11 +62,25 @@ describe('toFlowNodes', () => {
     const nodes = toFlowNodes(input({ marks }), new Map(), new Map());
     expect(nodes.find((n) => n.id === 'n3')?.data).toMatchObject({ marked: true });
   });
+
+  it('marks the card for an issue about one of its tools, not about an edge', () => {
+    const issue = (fn: string): Issue => ({
+      severity: 'error',
+      message: `Unknown function ${fn}.`,
+      node: 'offer_times',
+      function: fn,
+    });
+    const card = (marks: Issue[]) =>
+      toFlowNodes(input({ marks }), new Map(), new Map()).find((n) => n.id === 'n3')?.data;
+
+    expect(card([issue('book_slot')])).toMatchObject({ marked: true });
+    expect(card([issue('select_time')])).toMatchObject({ marked: false });
+  });
 });
 
 describe('toFlowEdges', () => {
   it('labels edges with their condition and links the markers', () => {
-    const edges = toFlowEdges(graph, nodeIds, null);
+    const edges = toFlowEdges(graph, nodeIds, null, []);
     expect(edges.map((e) => [e.source, e.target])).toEqual([
       [START, 'n1'],
       ['n1', 'n2'],
@@ -80,13 +94,28 @@ describe('toFlowEdges', () => {
     expect(edges[4].style).toEqual({ stroke: EDGE_COLOR, strokeWidth: 2 });
   });
 
+  it('marks the edge an issue names by its node and function', () => {
+    const marks: Issue[] = [
+      {
+        severity: 'error',
+        message: 'Field "date" has no description.',
+        node: 'offer_times',
+        function: 'select_time',
+      },
+    ];
+    const edges = toFlowEdges(graph, nodeIds, null, marks);
+    expect(edges.filter((e) => e.data?.marked).map((e) => [e.source, e.target])).toEqual([
+      ['n3', 'n4'],
+    ]);
+  });
+
   it('skips an edge whose target names no node', () => {
     const broken = structuredClone(graph);
     nodesOf(broken)[0].edges = [
       { function: 'go_to_billing', description: 'Billing questions.', target: 'billing' },
     ];
     expect(
-      toFlowEdges(broken, nodeIds, null).some((e) => e.source === 'n1' && e.target !== 'n1'),
+      toFlowEdges(broken, nodeIds, null, []).some((e) => e.source === 'n1' && e.target !== 'n1'),
     ).toBe(false);
   });
 });

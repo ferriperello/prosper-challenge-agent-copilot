@@ -22,6 +22,10 @@ export function autoLayout(graph: Graph, stored: Layout): Layout {
   const missing = [START, END, ...nodes.map((n) => n.name ?? '')].filter((key) => !stored[key]);
   if (missing.length === 0) return stored;
 
+  // dagre's key for a layout key: node names get a prefix, because dagre breaks on an
+  // edge from an empty key, and a draft may hold an unnamed node.
+  const key = (name: string) => (name === START || name === END ? name : `node:${name}`);
+
   const g = new DagreGraph();
   // `ranksep` leaves room between columns for an edge's two-line label.
   g.setGraph({ rankdir: 'LR', nodesep: 50, ranksep: 200 });
@@ -29,20 +33,22 @@ export function autoLayout(graph: Graph, stored: Layout): Layout {
   // dagre writes each node's x and y into the object it's given, so every node needs its own.
   g.setNode(START, { ...MARKER });
   g.setNode(END, { ...MARKER });
-  for (const node of nodes) g.setNode(node.name ?? '', { ...CARD });
-  if (graph.initial_node) g.setEdge(START, graph.initial_node);
+  for (const node of nodes) g.setNode(key(node.name ?? ''), { ...CARD });
+  if (graph.initial_node && g.hasNode(key(graph.initial_node)))
+    g.setEdge(START, key(graph.initial_node));
   for (const node of nodes) {
     for (const edge of edgesOf(node)) {
-      if (edge.target && g.hasNode(edge.target)) g.setEdge(node.name ?? '', edge.target);
+      if (edge.target && g.hasNode(key(edge.target)))
+        g.setEdge(key(node.name ?? ''), key(edge.target));
     }
-    if (node.end) g.setEdge(node.name ?? '', END);
+    if (node.end) g.setEdge(key(node.name ?? ''), END);
   }
   runDagre(g);
 
   const placed: Layout = { ...stored };
-  for (const key of missing) {
-    const { x, y, width, height } = g.node(key);
-    placed[key] = { x: Math.round(x - width / 2), y: Math.round(y - height / 2) };
+  for (const name of missing) {
+    const { x, y, width, height } = g.node(key(name));
+    placed[name] = { x: Math.round(x - width / 2), y: Math.round(y - height / 2) };
   }
   return placed;
 }

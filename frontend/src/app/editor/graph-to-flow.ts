@@ -51,6 +51,19 @@ const sameInputs = (a: CardInputs, b: CardInputs) =>
   a.position.x === b.position.x &&
   a.position.y === b.position.y;
 
+// Whether a mark lands on this node's card: an issue about the node itself, or about a
+// function that isn't one of its edges, such as a tool.
+export const isCardMarked = (node: GraphNode, marks: Issue[]) =>
+  marks.some(
+    (mark) =>
+      mark.node === (node.name ?? '') &&
+      (!mark.function || !edgesOf(node).some((edge) => edge.function === mark.function)),
+  );
+
+// Whether a mark lands on the edge `fn` out of `node`.
+export const isEdgeMarked = (node: GraphNode, fn: string, marks: Issue[]) =>
+  marks.some((mark) => mark.node === (node.name ?? '') && !!mark.function && mark.function === fn);
+
 // Cards with the same name share one stored position; each repeat is nudged down so
 // it stays visible while the issues panel reports the duplicate.
 const DUPLICATE_OFFSET = 32;
@@ -62,7 +75,6 @@ export function toFlowNodes(
   cache: FlowNodeCache,
 ): FlowNode[] {
   const { graph, nodeIds, layout, selection, marks, activeNode } = input;
-  const markedNames = new Set(marks.map((issue) => issue.node).filter(Boolean));
   const seen = new Map<string, number>();
   const live = new Set<NodeId>();
 
@@ -77,7 +89,7 @@ export function toFlowNodes(
       node,
       position: repeat ? { x: stored.x, y: stored.y + repeat * DUPLICATE_OFFSET } : stored,
       selected: selection?.kind === 'node' && selection.id === id,
-      marked: markedNames.has(name),
+      marked: isCardMarked(node, marks),
       active: activeNode === name,
       measured: measured.get(id),
     };
@@ -111,6 +123,7 @@ export function toFlowNodes(
 // Edges and arrowheads share one colour, light enough to stand out on the dark canvas.
 export const EDGE_COLOR = '#cbd5e1';
 export const EDGE_SELECTED_COLOR = '#a5b4fc';
+export const EDGE_MARKED_COLOR = '#f87171';
 const arrow = { type: MarkerType.ArrowClosed, width: 18, height: 18, color: EDGE_COLOR };
 // The Start and End edges use React Flow's default edge; this draws them like the others.
 const markerEdgeStyle = { stroke: EDGE_COLOR, strokeWidth: 2 };
@@ -118,7 +131,12 @@ const markerEdgeStyle = { stroke: EDGE_COLOR, strokeWidth: 2 };
 // React Flow's edges: each graph edge labelled with its description, Start to the
 // initial node, and each `end` node to End. An edge whose target names no node isn't
 // drawn; the issues panel reports it.
-export function toFlowEdges(graph: Graph, nodeIds: NodeId[], selection: Selection): Edge[] {
+export function toFlowEdges(
+  graph: Graph,
+  nodeIds: NodeId[],
+  selection: Selection,
+  marks: Issue[],
+): Edge[] {
   const nodes = nodesOf(graph);
   // The first node with each name; edges to a duplicated name go to it.
   const idByName = new Map<string, NodeId>();
@@ -155,7 +173,10 @@ export function toFlowEdges(graph: Graph, nodeIds: NodeId[], selection: Selectio
           selection?.kind === 'edge' &&
           selection.source === source &&
           selection.function === edge.function,
-        data: { function: edge.function ?? '' },
+        data: {
+          function: edge.function ?? '',
+          marked: isEdgeMarked(node, edge.function ?? '', marks),
+        },
         markerEnd: arrow,
       });
     });

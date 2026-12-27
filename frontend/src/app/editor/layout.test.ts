@@ -1,4 +1,17 @@
-import { CARD, freeSpot } from './layout';
+import scheduler from '../../../../backend/example_flow.json';
+import { type Graph, nodesOf } from './editor.types';
+import { autoLayout, CARD, freeSpot } from './layout';
+
+describe('autoLayout', () => {
+  it('lays out a draft with an unnamed node that has edges, and a missing start node', () => {
+    const draft = structuredClone(scheduler) as Graph;
+    nodesOf(draft)[2].name = '';
+    draft.initial_node = 'welcome';
+
+    const layout = autoLayout(draft, {});
+    expect(layout['']).toEqual({ x: expect.any(Number), y: expect.any(Number) });
+  });
+});
 
 describe('freeSpot', () => {
   it('centres the card on the point when nothing is there', () => {

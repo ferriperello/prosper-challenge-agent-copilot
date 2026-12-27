@@ -39,6 +39,7 @@ export function NodePanel({ id }: { id: NodeId }) {
     <Stack spacing={2}>
       <Typography variant="h2">Node</Typography>
       <CommitField
+        required
         label="Name"
         helperText="Edges point at a node by this name. Saved on Enter or when you leave the field."
         value={node.name ?? ''}
