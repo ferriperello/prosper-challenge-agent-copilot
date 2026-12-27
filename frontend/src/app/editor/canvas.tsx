@@ -1,0 +1,158 @@
+import '@xyflow/react/dist/style.css';
+import { Button } from '@mui/material';
+import {
+  Background,
+  BackgroundVariant,
+  type Connection,
+  Controls,
+  type Edge,
+  type EdgeChangeset,
+  type NodeChangeset,
+  Panel,
+  ReactFlow,
+  useReactFlow,
+  useReactFlowStoreApi,
+} from '@xyflow/react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { useEditorStore } from './editor.store';
+import { END, START } from './editor.types';
+import {
+  type FlowNode,
+  type FlowNodeCache,
+  type Measured,
+  toFlowEdges,
+  toFlowNodes,
+} from './graph-to-flow';
+import { LabelledEdge } from './labelled-edge';
+import { MarkerNodeView } from './marker-node';
+import { NodeCard } from './node-card';
+
+// Defined once, outside the component: React Flow warns when these objects change.
+const nodeTypes = { card: NodeCard, marker: MarkerNodeView };
+const edgeTypes = { labelled: LabelledEdge };
+
+const isMarker = (id: string) => id === START || id === END;
+
+// The React Flow canvas. It draws what the store holds and turns every gesture into a
+// store action: React Flow never owns the graph.
+export function Canvas() {
+  // `useShallow` re-renders only when one of these values changes, not on every store update.
+  const { graph, nodeIds, layout, selection, marks, activeNode } = useEditorStore(
+    useShallow((s) => ({
+      graph: s.graph,
+      nodeIds: s.nodeIds,
+      layout: s.layout,
+      selection: s.selection,
+      marks: s.marks,
+      activeNode: s.activeNode,
+    })),
+  );
+  const actions = useEditorStore.getState();
+
+  // React Flow measures each node; a node object passed without its size is hidden until
+  // measured again, so sizes are kept here and passed back in.
+  const [measured, setMeasured] = useState<ReadonlyMap<string, Measured>>(new Map());
+  const cache = useRef<FlowNodeCache>(new Map()).current;
+
+  const nodes = useMemo(
+    () => toFlowNodes({ graph, nodeIds, layout, selection, marks, activeNode }, measured, cache),
+    [graph, nodeIds, layout, selection, marks, activeNode, measured, cache],
+  );
+  const edges = useMemo(() => toFlowEdges(graph, nodeIds, selection), [graph, nodeIds, selection]);
+
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<FlowNode>) => {
+      // React Flow 13 hands over a changeset, which iterates like an array of changes.
+      const sizes: [string, Measured][] = [];
+      for (const change of changes) {
+        if (change.type === 'dimensions' && change.dimensions)
+          sizes.push([change.id, change.dimensions]);
+        if (change.type === 'position' && change.position) {
+          actions.moveNode(change.id, Math.round(change.position.x), Math.round(change.position.y));
+        }
+        if (change.type === 'remove' && !isMarker(change.id)) actions.deleteNode(change.id);
+      }
+      if (sizes.length) setMeasured((prev) => new Map([...prev, ...sizes]));
+    },
+    [actions],
+  );
+
+  const onEdgesChange = useCallback(
+    (changes: EdgeChangeset<Edge>) => {
+      for (const change of changes) {
+        if (change.type !== 'remove') continue;
+        const edge = edges.find((e) => e.id === change.id);
+        if (!edge) continue;
+        if (edge.target === END) actions.setEnd(edge.source, false);
+        else if (edge.type === 'labelled')
+          actions.deleteEdge(edge.source, String(edge.data?.function));
+      }
+    },
+    [actions, edges],
+  );
+
+  const onConnect = useCallback(
+    ({ source, target }: Connection) => {
+      if (source === START && !isMarker(target)) actions.setInitialNode(target);
+      else if (target === END && !isMarker(source)) actions.setEnd(source, true);
+      else if (!isMarker(source) && !isMarker(target)) actions.connect(source, target);
+    },
+    [actions],
+  );
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onConnect={onConnect}
+      onNodeClick={(_, node) => !isMarker(node.id) && actions.select({ kind: 'node', id: node.id })}
+      onEdgeClick={(_, edge) =>
+        edge.type === 'labelled' &&
+        actions.select({ kind: 'edge', source: edge.source, function: String(edge.data?.function) })
+      }
+      onPaneClick={() => actions.select(null)}
+      // Selection lives in the store: one element at a time, no box selection.
+      selectionKeyCode={null}
+      multiSelectionKeyCode={null}
+      deleteKeyCode={['Backspace', 'Delete']}
+      fitView
+      fitViewOptions={{ padding: 0.2 }}
+      proOptions={{ hideAttribution: true }}
+      // A dark canvas under white cards, whatever the OS mode: React Flow's stylesheet
+      // would otherwise follow it.
+      style={{ colorScheme: 'dark' }}
+    >
+      <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#4b5563" />
+      <Controls showInteractive={false} />
+      <Panel position="top-left">
+        <AddNodeButton />
+      </Panel>
+    </ReactFlow>
+  );
+}
+
+// Adds a node at the centre of what the user is looking at, moved to the nearest free
+// spot, so a new card never lands off-screen or under another one.
+function AddNodeButton() {
+  const { screenToFlowPosition } = useReactFlow();
+  const flowStore = useReactFlowStoreApi();
+  const addNode = useEditorStore((s) => s.addNode);
+
+  const add = () => {
+    const pane = flowStore.optionsStore.getState().domNode;
+    if (!pane) return;
+    const rect = pane.getBoundingClientRect();
+    addNode(screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }));
+  };
+
+  return (
+    <Button variant="contained" size="small" onClick={add}>
+      Add node
+    </Button>
+  );
+}

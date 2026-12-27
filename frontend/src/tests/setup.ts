@@ -6,6 +6,22 @@ import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 // jsdom has no scrolling; the router scrolls to the top on every navigation.
 window.scrollTo = vi.fn() as typeof window.scrollTo;
 
+// jsdom doesn't lay anything out; React Flow measures nodes with these.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+window.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+class DOMMatrixReadOnlyStub {
+  m22: number;
+  constructor(transform?: string) {
+    const scale = transform?.match(/scale\(([^)]+)\)/)?.[1];
+    this.m22 = scale ? Number(scale) : 1;
+  }
+}
+window.DOMMatrixReadOnly = DOMMatrixReadOnlyStub as unknown as typeof DOMMatrixReadOnly;
+
 // One MSW server for every test; each test adds its handlers with `server.use(...)`.
 export const server = setupServer();
 
