@@ -55,24 +55,21 @@
       "task_messages": [
         {
           "role": "developer",
-          "content": "Offer exactly two options: Tuesday at 10 AM, or Thursday at 2 PM. Ask which one works for them."
+          "content": "Call check_availability to see the free appointment slots, then offer the caller exactly two of them, reading each slot's label. When they choose one, book it with book_slot, using the slot's id and the caller's full name. If the slot is no longer free, apologise and offer two other free slots."
         }
       ],
       "edges": [
         {
           "function": "select_time",
-          "description": "Record the slot the caller picks.",
+          "description": "Record the slot once book_slot has booked it.",
           "target": "confirm",
           "properties": {
-            "slot": {
-              "type": "string",
-              "enum": ["Tuesday 10 AM", "Thursday 2 PM"],
-              "description": "The chosen appointment slot."
-            }
+            "slot": {"type": "string", "description": "The id of the booked slot."}
           },
           "required": ["slot"]
         }
-      ]
+      ],
+      "tools": ["check_availability", "book_slot"]
     },
     {
       "name": "confirm",

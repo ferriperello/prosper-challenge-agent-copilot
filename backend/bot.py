@@ -12,6 +12,7 @@
 #
 
 import os
+from datetime import date
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,6 +36,7 @@ from pipecat.workers.runner import WorkerRunner
 from pipecat_flows import FlowManager
 
 from agent_builder import AgentBuilder
+from tools.scheduling import SlotCalendar, scheduling_tools
 
 # Load .env next to this file, so the bot runs the same from the repo root or backend/.
 load_dotenv(Path(__file__).parent / ".env", override=True)
@@ -43,6 +45,10 @@ load_dotenv(Path(__file__).parent / ".env", override=True)
 # The agent this bot runs. Point this at any agent JSON (the Phase 2 Composer
 # would generate one and drop it here).
 AGENT_FLOW = Path(__file__).parent / "example_flow.json"
+
+# One calendar for the whole process, so bookings carry over from call to call.
+# The week starts today, when the server starts.
+TOOLS = scheduling_tools(SlotCalendar.week_from(date.today()))
 
 
 transport_params = {
@@ -112,7 +118,7 @@ async def run_bot(
 async def bot(runner_args: RunnerArguments):
     """Entry point invoked by the Pipecat dev runner (and Pipecat Cloud)."""
     transport = await create_transport(runner_args, transport_params)
-    builder = AgentBuilder.from_json(AGENT_FLOW)
+    builder = AgentBuilder.from_json(AGENT_FLOW, TOOLS)
     await run_bot(transport, runner_args, builder)
 
 

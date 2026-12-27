@@ -1,0 +1,102 @@
+#
+# Tests for the scheduling calendar, its two tools, and how the builder runs a tool.
+#
+
+# `asyncio` is the standard module for running `async` functions; `asyncio.run`
+# runs one to completion from ordinary code.
+import asyncio
+import json
+from datetime import date, datetime
+from pathlib import Path
+
+import pytest
+
+from agent_builder import AgentBuilder
+from tools.scheduling import SlotCalendar, scheduling_tools
+
+MONDAY = date(2026, 12, 28)
+
+
+@pytest.fixture
+def calendar() -> SlotCalendar:
+    return SlotCalendar.week_from(MONDAY)
+
+
+@pytest.fixture
+def tools(calendar):
+    return scheduling_tools(calendar)
+
+
+# ---- calendar ---------------------------------------------------------------
+
+
+def test_week_has_six_slots_on_each_of_five_weekdays(calendar):
+    slots = calendar.free_slots()
+    assert len(slots) == 30
+    assert slots[0] == datetime(2026, 12, 28, 9)
+    assert slots[-1] == datetime(2027, 1, 1, 16)
+
+
+def test_week_from_a_saturday_starts_on_monday():
+    slots = SlotCalendar.week_from(date(2026, 12, 26)).free_slots()
+    assert slots[0] == datetime(2026, 12, 28, 9)
+
+
+def test_free_slots_on_one_weekday(calendar):
+    assert calendar.free_slots("tuesday") == [
+        datetime(2026, 12, 29, hour) for hour in (9, 10, 11, 14, 15, 16)
+    ]
+
+
+def test_a_slot_is_booked_only_once(calendar):
+    slot = datetime(2026, 12, 29, 10)
+    assert calendar.book(slot, "Ana Puig")
+    assert not calendar.book(slot, "Jordi Vila")
+    assert slot not in calendar.free_slots()
+
+
+def test_a_slot_outside_the_week_cannot_be_booked(calendar):
+    assert not calendar.book(datetime(2026, 12, 29, 12), "Ana Puig")
+
+
+# ---- tools ------------------------------------------------------------------
+
+
+def test_check_availability_gives_ids_and_spoken_labels(tools):
+    result = tools["check_availability"].run({"weekday": "thursday"})
+    assert result["slots"][0] == {"id": "2026-12-31T09:00", "label": "Thursday, December 31 at 9 AM"}
+    assert result["slots"][3] == {"id": "2026-12-31T14:00", "label": "Thursday, December 31 at 2 PM"}
+
+
+def test_book_slot_then_the_slot_is_gone(tools):
+    booked = tools["book_slot"].run({"slot": "2026-12-29T10:00", "full_name": "Ana Puig"})
+    assert booked == {"status": "booked", "slot": "2026-12-29T10:00", "label": "Tuesday, December 29 at 10 AM"}
+    ids = [s["id"] for s in tools["check_availability"].run({"weekday": "tuesday"})["slots"]]
+    assert "2026-12-29T10:00" not in ids
+
+
+def test_book_slot_taken(tools):
+    tools["book_slot"].run({"slot": "2026-12-29T10:00", "full_name": "Ana Puig"})
+    again = tools["book_slot"].run({"slot": "2026-12-29T10:00", "full_name": "Jordi Vila"})
+    assert again["status"] == "unavailable"
+
+
+def test_book_slot_with_a_label_instead_of_an_id(tools):
+    result = tools["book_slot"].run({"slot": "Tuesday 10 AM", "full_name": "Ana Puig"})
+    assert result["status"] == "unavailable"
+    assert "not a slot id" in result["message"]
+
+
+# ---- builder ----------------------------------------------------------------
+
+
+def test_builder_runs_a_tool_and_stays_in_the_node(tools):
+    agent = json.loads((Path(__file__).parent.parent / "example_flow.json").read_text())
+    builder = AgentBuilder.from_dict(agent, tools)
+    offer_times = builder._make_node(builder._nodes_by_name["offer_times"])
+    book_slot = next(f for f in offer_times["functions"] if f.name == "book_slot")
+
+    result, next_node = asyncio.run(book_slot.handler({"slot": "2026-12-29T10:00", "full_name": "Ana Puig"}, None))
+
+    assert result["status"] == "booked"
+    assert next_node is None

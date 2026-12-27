@@ -11,12 +11,13 @@
 
 import json
 from pathlib import Path
-from typing import Union
+from typing import Mapping, Union
 
 from loguru import logger
 from pipecat_flows import FlowManager, FlowsFunctionSchema, NodeConfig
 
 from .schema import AgentConfig, Edge, Node
+from .tool import Tool
 from .validation import Issue, check_graph, check_shape, has_errors
 
 
@@ -34,27 +35,30 @@ class InvalidAgentError(ValueError):
 class AgentBuilder:
     """Builds a runnable Pipecat Flows graph from a declarative AgentConfig."""
 
-    def __init__(self, config: AgentConfig):
+    # `Mapping[str, Tool]` is any read-only dict-like object from names to tools.
+    def __init__(self, config: AgentConfig, tools: Mapping[str, Tool]):
         # An AgentBuilder exists only for a graph without errors.
-        issues = check_graph(config)
+        issues = check_graph(config, tools.keys())
         if has_errors(issues):
             raise InvalidAgentError(issues)
         self.config = config
         self._nodes_by_name = {n.name: n for n in config.nodes}
+        # The caller builds the tools once and passes them in.
+        self._tools = tools
 
     # ---- loading -----------------------------------------------------------
     @classmethod
-    def from_dict(cls, data: dict) -> "AgentBuilder":
+    def from_dict(cls, data: dict, tools: Mapping[str, Tool]) -> "AgentBuilder":
         # Shape errors stop here, before from_dict can raise KeyError.
         issues = check_shape(data)
         if has_errors(issues):
             raise InvalidAgentError(issues)
-        return cls(AgentConfig.from_dict(data))
+        return cls(AgentConfig.from_dict(data), tools)
 
     @classmethod
-    def from_json(cls, path: Union[str, Path]) -> "AgentBuilder":
+    def from_json(cls, path: Union[str, Path], tools: Mapping[str, Tool]) -> "AgentBuilder":
         data = json.loads(Path(path).read_text())
-        return cls.from_dict(data)
+        return cls.from_dict(data, tools)
 
     # ---- compilation -------------------------------------------------------
     def build_initial_node(self) -> NodeConfig:
@@ -66,7 +70,8 @@ class AgentBuilder:
             "name": node.name,
             "role_message": node.role_message or self.config.persona,
             "task_messages": node.task_messages,
-            "functions": [self._make_edge_function(edge) for edge in node.edges],
+            "functions": [self._make_edge_function(edge) for edge in node.edges]
+            + [self._make_tool_function(self._tools[name]) for name in node.tools],
         }
         if node.pre_actions:
             node_config["pre_actions"] = node.pre_actions
@@ -90,5 +95,20 @@ class AgentBuilder:
             description=edge.description,
             properties=edge.properties,
             required=edge.required,
+            handler=handler,
+        )
+
+    def _make_tool_function(self, tool: Tool) -> FlowsFunctionSchema:
+        async def handler(args: dict, flow_manager: FlowManager):
+            result = tool.run(args)
+            logger.info(f"[{tool.name}] {args} -> {result}")
+            # Returning None as the next node keeps the call in the current node.
+            return result, None
+
+        return FlowsFunctionSchema(
+            name=tool.name,
+            description=tool.description,
+            properties=tool.properties,
+            required=tool.required,
             handler=handler,
         )

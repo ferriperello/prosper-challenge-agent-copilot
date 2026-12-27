@@ -21,7 +21,8 @@ from dataclasses import dataclass
 # `Callable[[A], R]` is the type of a function taking A and returning R.
 # `Iterator[T]` is the type of a generator: a function that `yield`s values of T.
 # `Iterable[T]` is anything a `for` loop can walk over: a list, a set, a generator.
-from typing import Callable, Iterable, Iterator, Literal
+# `Collection[T]` is anything with a size that supports `in`: a list, a set, a dict's keys.
+from typing import Callable, Collection, Iterable, Iterator, Literal
 
 from .schema import AgentConfig
 
@@ -43,16 +44,18 @@ class Issue:
 
 
 # A graph check reads a valid-shaped agent and yields the issues it finds.
+# Checks that need more than the agent, such as the known tools, are called on their own.
 GraphCheck = Callable[[AgentConfig], Iterator[Issue]]
 
 
-def validate(data: dict) -> list[Issue]:
+def validate(data: dict, tool_names: Collection[str]) -> list[Issue]:
     """Return every issue in a raw agent dict; an empty list means it can run."""
     # Graph checks run only when the shape stage finds nothing: from_dict needs a clean shape.
     shape_issues = check_shape(data)
     if shape_issues:
         return shape_issues
-    return check_graph(AgentConfig.from_dict(data))
+    # The caller passes the names of the tools that exist.
+    return check_graph(AgentConfig.from_dict(data), tool_names)
 
 
 def has_errors(issues: list[Issue]) -> bool:
@@ -83,6 +86,9 @@ def check_shape(data: dict) -> list[Issue]:
             issues.append(_missing(f"Node {position} has no 'name'."))
             name = None
         issues.extend(_check_edges_shape(node.get("edges", []), name or f"Node {position}", name))
+        tools = node.get("tools", [])
+        if not isinstance(tools, list) or not all(isinstance(x, str) for x in tools):
+            issues.append(_missing(f"'{name or f'Node {position}'}' has 'tools' that is not a list of names.", name))
     return issues
 
 
@@ -119,10 +125,11 @@ def _missing(message: str, node: str | None = None, function: str | None = None)
 # ---- stage 2: graph ---------------------------------------------------------
 
 
-def check_graph(config: AgentConfig) -> list[Issue]:
+def check_graph(config: AgentConfig, tool_names: Collection[str]) -> list[Issue]:
     """Run every graph check on a valid-shaped agent."""
     # A list comprehension with two `for` clauses reads left to right, like nested loops.
-    return [issue for check in GRAPH_CHECKS for issue in check(config)]
+    issues = [issue for check in GRAPH_CHECKS for issue in check(config)]
+    return issues + list(check_known_tools(config, tool_names))
 
 
 def check_has_nodes(config: AgentConfig) -> Iterator[Issue]:
@@ -159,10 +166,19 @@ def check_edge_targets(config: AgentConfig) -> Iterator[Issue]:
 
 
 def check_unique_functions(config: AgentConfig) -> Iterator[Issue]:
-    """Error: two edges in one node share a function name, so the LLM cannot tell them apart."""
+    """Error: two functions in one node (edges and tools) share a name, so the LLM cannot tell them apart."""
     for node in config.nodes:
-        for function in _duplicates(e.function for e in node.edges):
+        # `[*a, *b]` unpacks both into one new list.
+        for function in _duplicates([*(e.function for e in node.edges), *node.tools]):
             yield Issue("error", f"'{node.name}' has more than one '{function}'.", node.name, function)
+
+
+def check_known_tools(config: AgentConfig, tool_names: Collection[str]) -> Iterator[Issue]:
+    """Error: a node lists a tool that does not exist."""
+    for node in config.nodes:
+        for name in node.tools:
+            if name not in tool_names:
+                yield Issue("error", f"'{node.name}' uses the tool '{name}', which does not exist.", node.name, name)
 
 
 def check_function_names(config: AgentConfig) -> Iterator[Issue]:

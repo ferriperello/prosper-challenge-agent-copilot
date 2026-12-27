@@ -1,6 +1,6 @@
 # Agent format
 
-An agent is a JSON document describing a conversation as a graph. Each **node** is one step of the call. Each **edge** is a way out of a node, offered to the LLM as a tool: calling the tool moves the call to the edge's target node. `backend/agent_builder/schema.py` defines the format, and `backend/agent_builder/builder.py` compiles it into Pipecat Flows nodes.
+An agent is a JSON document describing a conversation as a graph. Each **node** is one step of the call. Each **edge** is a way out of a node, offered to the LLM as a tool: calling the tool moves the call to the edge's target node. A node can also list **tools**: functions that do work and return a result, while the call stays in the node. `backend/agent_builder/schema.py` defines the format, and `backend/agent_builder/builder.py` compiles it into Pipecat Flows nodes.
 
 ## Agent
 
@@ -21,6 +21,7 @@ An agent is a JSON document describing a conversation as a graph. Each **node** 
 | `task_messages` | no | What the LLM must do in this step, as messages such as `{"role": "developer", "content": "..."}`. |
 | `role_message` | no | Replaces `persona` for this node only. |
 | `edges` | no | The ways out of this node. |
+| `tools` | no | Names of tools the LLM may call in this node, such as `"check_availability"`. Each must exist in the tool catalog ([tools.md](tools.md)). |
 | `pre_actions`, `post_actions` | no | Pipecat Flows actions run before or after the node. |
 | `end` | no | `true` ends the call after this node. It adds an `end_conversation` post-action, but only when `post_actions` is empty. |
 
@@ -36,13 +37,14 @@ An agent is a JSON document describing a conversation as a graph. Each **node** 
 
 ## How a call moves through the graph
 
-- At each node the LLM sees the persona (or the node's `role_message`), the node's `task_messages`, and only that node's edges as tools. It can't jump to a node that the current node has no edge to.
+- At each node the LLM sees the persona (or the node's `role_message`), the node's `task_messages`, and only that node's edges and tools as functions. It can't jump to a node that the current node has no edge to.
+- When the LLM calls one of the node's tools, the tool runs, the LLM receives its result, and the call stays in the node.
 - When the LLM calls an edge's tool, the handler stores the arguments in `flow_manager.state`, and the call moves to the target node.
 - Nodes are compiled one at a time, when the call reaches them, not all at the start.
 
 ## Validation
 
-`validate(data)` in `backend/agent_builder/validation.py` takes an agent as a raw dict and returns every issue it finds, without raising. Each issue has a severity, a message, and the node and edge function it concerns, when it concerns one. `has_errors(issues)` says whether any issue is an error.
+`validate(data, tool_names)` in `backend/agent_builder/validation.py` takes an agent as a raw dict, and the names of the tools that exist, and returns every issue it finds, without raising. Each issue has a severity, a message, and the node and edge function it concerns, when it concerns one. `has_errors(issues)` says whether any issue is an error.
 
 It runs in two stages:
 1. **Shape:** the fields and container types that `AgentConfig.from_dict` needs. A required string field counts as missing when it's absent, not a string, or empty.
@@ -50,12 +52,13 @@ It runs in two stages:
 
 **Errors** (an agent with any of these can't be built):
 - a missing `name`, `initial_node` or `nodes` list; a node without `name`; an edge without `function`, `description` or `target`;
-- `edges` that isn't a list, `properties` that isn't an object, `required` that isn't a list;
+- `edges` that isn't a list, `properties` that isn't an object, `required` that isn't a list, `tools` that isn't a list of names;
 - no nodes at all;
 - `initial_node` naming no node;
 - two nodes with the same name;
 - an edge whose `target` names no node;
-- two edges in one node with the same `function`;
+- two functions in one node with the same name, counting edge functions and tools together;
+- a tool name that isn't in the tool catalog;
 - a `function` that doesn't match `^[a-zA-Z0-9_-]{1,64}$`, the names OpenAI accepts for tools;
 - a `required` entry missing from the edge's `properties`;
 - a node with no edges that doesn't have `end: true`.
@@ -64,7 +67,7 @@ It runs in two stages:
 - a node that no path from `initial_node` reaches;
 - no node with `end: true` reachable from `initial_node`.
 
-**The builder refuses errors.** `AgentBuilder.from_dict` checks the shape before reading the dict, and the constructor checks the graph. Either raises `InvalidAgentError`, a subclass of `ValueError` whose `issues` holds every issue found.
+**The builder refuses errors.** `AgentBuilder.from_dict(data, tools)` checks the shape before reading the dict, and the constructor checks the graph against the tools it's given. Either raises `InvalidAgentError`, a subclass of `ValueError` whose `issues` holds every issue found.
 
 ## Traps
 

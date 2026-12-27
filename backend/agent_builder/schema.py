@@ -45,6 +45,7 @@ class Node:
     task_messages: list = field(default_factory=list)   # this node's objectives
     role_message: Optional[str] = None                  # overrides the global persona
     edges: list = field(default_factory=list)           # list[Edge]; transitions out
+    tools: list = field(default_factory=list)           # list[str]; tool names, calls that stay in the node
     pre_actions: list = field(default_factory=list)
     post_actions: list = field(default_factory=list)
     end: bool = False                                   # terminal -> ends the call
@@ -59,6 +60,7 @@ class Node:
             pre_actions=d.get("pre_actions", []),
             post_actions=d.get("post_actions", []),
             end=d.get("end", False),
+            tools=d.get("tools", []),
         )
 
 
