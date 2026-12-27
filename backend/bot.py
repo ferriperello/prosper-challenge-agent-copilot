@@ -2,11 +2,14 @@
 # Voice pipeline — Prosper Product Engineer Challenge
 #
 # The runnable voice agent: WebRTC transport + ElevenLabs STT/TTS + OpenAI LLM,
-# driven by a Pipecat Flows node graph. This file is generic — it loads an agent
-# definition (JSON) via AgentBuilder and runs it. Swapping the agent is a data
-# change (edit/replace the JSON), not a code change.
+# driven by a Pipecat Flows node graph. This file is generic — it loads the agent
+# the call names from storage, builds it via AgentBuilder and runs it.
 #
-#   example_flow.json  ->  AgentBuilder  ->  Pipecat Flows graph  ->  FlowManager
+#   stored agent  ->  AgentBuilder  ->  Pipecat Flows graph  ->  FlowManager
+#
+# The call body {agent_id, target} picks the agent; with none, the scheduler's
+# latest version runs. Each node change goes to the browser over RTVI, and each
+# call leaves a record under the agent.
 #
 # Run:  python bot.py   then open http://localhost:7860/client
 #
@@ -37,23 +40,22 @@ from pipecat_flows import FlowManager
 
 from agent_builder import AgentBuilder
 from api import create_router
-from storage import AgentStore
+from runtime import CallRecorder, choose_agent
+from storage import AgentStore, CallLog
 from tools.scheduling import SlotCalendar, scheduling_tools
 
 # Load .env next to this file, so the bot runs the same from the repo root or backend/.
 load_dotenv(Path(__file__).parent / ".env", override=True)
 
 
-# The agent this bot runs. Point this at any agent JSON (the Phase 2 Composer
-# would generate one and drop it here).
-AGENT_FLOW = Path(__file__).parent / "example_flow.json"
-
 # One calendar for the whole process, so bookings carry over from call to call.
 # The week starts today, when the server starts.
 TOOLS = scheduling_tools(SlotCalendar.week_from(date.today()))
 
-# Agents, versions, layouts and call records, as JSON files.
-STORE = AgentStore(Path(__file__).parent / "data")
+# Agents, versions and layouts, and the call records, as JSON files.
+DATA = Path(__file__).parent / "data"
+STORE = AgentStore(DATA)
+CALLS = CallLog(DATA)
 
 
 transport_params = {
@@ -61,11 +63,20 @@ transport_params = {
 }
 
 
-async def run_bot(
-    transport: BaseTransport, runner_args: RunnerArguments, builder: AgentBuilder
-) -> None:
+async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> None:
+    choice = choose_agent(STORE, runner_args.body)
+    recorder = CallRecorder(choice)
+
+    # A nested function reads `worker` when it runs, not when it's defined, so it
+    # can use the worker created further down: `on_node` only runs during the call.
+    async def on_node(name: str) -> None:
+        recorder.node_entered(name)
+        # The editor highlights this node while the call runs.
+        await worker.rtvi.send_server_message({"type": "node_changed", "node": name})
+
+    builder = AgentBuilder.from_dict(choice.graph, recorder.wrap_tools(TOOLS), on_node)
     config = builder.config
-    logger.info(f"Starting '{config.name}' with {len(config.nodes)} nodes")
+    logger.info(f"Starting '{choice.agent_id}' ({choice.target}) with {len(config.nodes)} nodes")
 
     stt = ElevenLabsRealtimeSTTService(api_key=os.environ["ELEVENLABS_API_KEY"])
     tts = ElevenLabsTTSService(
@@ -109,6 +120,7 @@ async def run_bot(
     async def on_client_connected(transport, client):
         logger.info("Client connected — starting flow at initial node")
         await flow_manager.initialize(builder.build_initial_node())
+        await on_node(config.initial_node)
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
@@ -119,12 +131,15 @@ async def run_bot(
     await runner.add_workers(worker)
     await runner.run()
 
+    # `run()` returns when the caller hangs up and when an end node ends the call.
+    call_id = CALLS.record(choice.agent_id, recorder.finish(context.messages))
+    logger.info(f"Call recorded as {call_id}")
+
 
 async def bot(runner_args: RunnerArguments):
     """Entry point invoked by the Pipecat dev runner (and Pipecat Cloud)."""
     transport = await create_transport(runner_args, transport_params)
-    builder = AgentBuilder.from_json(AGENT_FLOW, TOOLS)
-    await run_bot(transport, runner_args, builder)
+    await run_bot(transport, runner_args)
 
 
 if __name__ == "__main__":

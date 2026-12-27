@@ -6,7 +6,7 @@ A tool is a function the LLM can call that does work and returns a result, witho
 
 - **`Tool`** (`backend/agent_builder/tool.py`): a name, a description, JSON-schema `properties` and `required`, and `run(args) -> dict`. It knows nothing of Pipecat.
 - **The catalog** is a dict from name to `Tool`. `scheduling_tools(calendar)` in `backend/tools/scheduling.py` builds the scheduling tools.
-- **`bot.py` builds the catalog once, at import**, and passes it to `AgentBuilder.from_json(path, tools)`. The validator receives only the names: `validate(data, tools.keys())`. Nothing reads a global catalog, so tests pass their own.
+- **`bot.py` builds the catalog once, at import**, and, for each call, passes the recorder's wrapped copies to `AgentBuilder.from_dict(graph, tools, on_node)` ([voice-runtime.md](voice-runtime.md), "The call record"). The validator receives only the names: `validate(data, tools.keys())`. Nothing reads a global catalog, so tests pass their own.
 - **The builder** turns each tool a node lists into a Pipecat Flows function. Its handler runs the tool and returns `(result, None)`. `None` as the next node keeps the call where it is.
 
 ## Scheduling tools

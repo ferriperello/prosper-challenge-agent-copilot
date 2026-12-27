@@ -35,9 +35,10 @@ Remember to update the `.env` file accordingly.
 
 | Path | Responsibility |
 | --- | --- |
-| `backend/bot.py` | The voice pipeline (WebRTC + ElevenLabs STT/TTS + OpenAI LLM). Loads an agent JSON via `AgentBuilder` and runs it. No graph logic lives here. |
+| `backend/bot.py` | The voice pipeline (WebRTC + ElevenLabs STT/TTS + OpenAI LLM). Loads the agent the call names from `backend/data/` via `AgentBuilder`, runs it, and records the call. No graph logic lives here. |
 | `backend/agent_builder/` | All agent-building code. `schema.py` = the declarative `AgentConfig` / `Node` / `Edge` contract; `builder.py` = `AgentBuilder`, which loads + validates the JSON and compiles it into a Pipecat Flows graph. |
+| `backend/runtime/` | What a call needs around the agent: which stored graph to run, and the call record. |
 | `backend/data/` | Stored agents (draft, saved versions, canvas layout) and their call records, as JSON files. The `scheduler` agent is seeded. |
 | `backend/example_flow.json` | The example agent **as data** — a clinic scheduler. The artifact the Phase 2 Composer generates/edits. |
 
-To run a different agent, point `AGENT_FLOW` in `bot.py` at another JSON file.
+A call runs the agent its start body names, `{"agent_id": ..., "target": "draft" | "latest"}`. Pipecat's `/client` page sends none, so it runs the `scheduler` agent's latest version. See `docs/voice-runtime.md`.

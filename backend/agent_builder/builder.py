@@ -11,7 +11,7 @@
 
 import json
 from pathlib import Path
-from typing import Mapping, Union
+from typing import Awaitable, Callable, Mapping, Optional, Union
 
 from loguru import logger
 from pipecat_flows import FlowManager, FlowsFunctionSchema, NodeConfig
@@ -36,7 +36,14 @@ class AgentBuilder:
     """Builds a runnable Pipecat Flows graph from a declarative AgentConfig."""
 
     # `Mapping[str, Tool]` is any read-only dict-like object from names to tools.
-    def __init__(self, config: AgentConfig, tools: Mapping[str, Tool]):
+    # `on_node`, when given, is awaited with the target's name on every
+    # transition, before the call moves there. The caller reports the initial node.
+    def __init__(
+        self,
+        config: AgentConfig,
+        tools: Mapping[str, Tool],
+        on_node: Optional[Callable[[str], Awaitable[None]]] = None,
+    ):
         # An AgentBuilder exists only for a graph without errors.
         issues = check_graph(config, tools.keys())
         if has_errors(issues):
@@ -45,15 +52,21 @@ class AgentBuilder:
         self._nodes_by_name = {n.name: n for n in config.nodes}
         # The caller builds the tools once and passes them in.
         self._tools = tools
+        self._on_node = on_node
 
     # ---- loading -----------------------------------------------------------
     @classmethod
-    def from_dict(cls, data: dict, tools: Mapping[str, Tool]) -> "AgentBuilder":
+    def from_dict(
+        cls,
+        data: dict,
+        tools: Mapping[str, Tool],
+        on_node: Optional[Callable[[str], Awaitable[None]]] = None,
+    ) -> "AgentBuilder":
         # Shape errors stop here, before from_dict can raise KeyError.
         issues = check_shape(data)
         if has_errors(issues):
             raise InvalidAgentError(issues)
-        return cls(AgentConfig.from_dict(data), tools)
+        return cls(AgentConfig.from_dict(data), tools, on_node)
 
     @classmethod
     def from_json(cls, path: Union[str, Path], tools: Mapping[str, Tool]) -> "AgentBuilder":
@@ -88,6 +101,8 @@ class AgentBuilder:
             flow_manager.state.update(args)
             logger.info(f"[{edge.function}] -> {edge.target} | collected: {args}")
             next_node = self._make_node(self._nodes_by_name[edge.target])
+            if self._on_node:
+                await self._on_node(edge.target)
             return {"status": "success", **args}, next_node
 
         return FlowsFunctionSchema(
