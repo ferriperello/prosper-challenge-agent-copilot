@@ -62,6 +62,33 @@ def test_a_slot_outside_the_week_cannot_be_booked(calendar):
 # ---- tools ------------------------------------------------------------------
 
 
+def test_free_slots_keeps_only_the_first_slots_free():
+    calendar = SlotCalendar.week_from(MONDAY, free_slots=2)
+    assert calendar.free_slots() == [datetime(2026, 12, 28, 9), datetime(2026, 12, 28, 10)]
+    # The others are taken, so they can't be booked.
+    assert not calendar.book(datetime(2026, 12, 29, 9), "Ana Torres")
+
+
+def test_no_free_slots_means_the_week_is_full():
+    calendar = SlotCalendar.week_from(MONDAY, free_slots=0)
+    assert calendar.free_slots() == []
+    result = scheduling_tools(calendar)["check_availability"].run({})
+    assert result == {"slots": []}
+
+
+def test_a_slot_taken_during_the_call_fails_the_first_booking_only():
+    calendar = SlotCalendar.week_from(MONDAY, taken_during_call=1)
+    book_slot = scheduling_tools(calendar)["book_slot"]
+
+    first = book_slot.run({"slot": "2026-12-29T10:00", "full_name": "Ana Torres"})
+    assert first["status"] == "unavailable"
+    # Someone else holds it now, so it's no longer offered.
+    assert datetime(2026, 12, 29, 10) not in calendar.free_slots()
+
+    second = book_slot.run({"slot": "2026-12-29T11:00", "full_name": "Ana Torres"})
+    assert second["status"] == "booked"
+
+
 def test_check_availability_gives_ids_and_spoken_labels(tools):
     result = tools["check_availability"].run({"weekday": "thursday"})
     assert result["slots"][0] == {"id": "2026-12-31T09:00", "label": "Thursday, December 31 at 9 AM"}

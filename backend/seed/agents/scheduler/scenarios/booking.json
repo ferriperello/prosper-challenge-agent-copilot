@@ -1,0 +1,18 @@
+{
+  "name": "Books a check-up",
+  "persona": {
+    "name": "Ana Torres",
+    "facts": {
+      "date of birth": "June 12th 1990",
+      "reason for the visit": "a routine check-up",
+      "preferred time": "any weekday morning"
+    },
+    "behaviour": "friendly and cooperative"
+  },
+  "goal": "Book a routine check-up this week.",
+  "expectations": [
+    {"check": "tool", "tool": "book_slot", "status": "booked"},
+    {"rule": "Asks for the caller's full name before booking."},
+    {"rule": "Offers specific free times before booking one."}
+  ]
+}

@@ -28,6 +28,7 @@ from pipecat.frames.frames import (
 from pipecat.tests.utils import run_test
 
 from runtime import AgentChoice, ScriptedCaller, run_text_call
+from runtime import TextCallError
 from runtime.text_call import TurnTracker, _converse
 from storage.files import read_json
 from tools.scheduling import SlotCalendar, scheduling_tools
@@ -148,7 +149,7 @@ def converse(caller, *, end_node_after: int = 0, max_turns: int = 20):
     async def run():
         # A call that never ends by itself, as when the agent never reaches an end node.
         running = asyncio.get_running_loop().create_future()
-        ended_by = await _converse(core, tracker, worker, running, caller, max_turns)
+        ended_by = await _converse(core, tracker, worker, running, asyncio.Event(), caller, max_turns)
         running.cancel()
         return ended_by
 
@@ -181,6 +182,36 @@ def test_a_turn_in_an_end_node_is_never_answered(monkeypatch):
     ended_by, sent = converse(ScriptedCaller(lines), end_node_after=2)
     assert ended_by == "agent"
     assert [frame.messages[0]["content"] for frame in sent] == lines[:2]
+
+
+def stalled(failed: asyncio.Event):
+    """Runs the conversation loop with a bot whose turn never completes."""
+    worker = AsyncMock()
+    core = MagicMock()
+    core.in_end_node.return_value = False
+
+    async def run():
+        running = asyncio.get_running_loop().create_future()
+        try:
+            return await _converse(core, TurnTracker(), worker, running, failed, ScriptedCaller(["Hello?"]), 20)
+        finally:
+            running.cancel()
+
+    return asyncio.run(run()), worker
+
+
+def test_a_pipeline_error_stops_the_conversation_at_once():
+    # The error is reported by run_text_call, from what the pipeline said.
+    failed = asyncio.Event()
+    failed.set()
+    _, worker = stalled(failed)
+    worker.queue_frame.assert_not_awaited()
+
+
+def test_a_bot_that_never_answers_is_an_error(monkeypatch):
+    monkeypatch.setattr("runtime.text_call.TURN_TIMEOUT_SECS", 0.01)
+    with pytest.raises(TextCallError, match="didn't answer"):
+        stalled(asyncio.Event())
 
 
 # ---- live calls on OpenAI ----------------------------------------------------

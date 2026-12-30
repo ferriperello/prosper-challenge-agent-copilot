@@ -1,5 +1,6 @@
 #
-# Tests for the JSON file storage: agents, drafts, versions, layout and calls.
+# Tests for the JSON file storage: agents, drafts, versions, layout, calls,
+# scenarios and their runs.
 # Each test gets its own empty folder from pytest's built-in `tmp_path` fixture.
 #
 
@@ -11,7 +12,17 @@ import pytest
 
 from agent_builder import AgentBuilder
 from agent_builder.validation import validate
-from storage import AgentStore, CallLog, UnknownAgentError, UnknownVersionError, seed_if_empty
+from storage import (
+    AgentStore,
+    CallLog,
+    ScenarioStore,
+    UnknownAgentError,
+    UnknownRunError,
+    UnknownScenarioError,
+    UnknownVersionError,
+    seed_if_empty,
+)
+from storage.files import write_json
 from tools.scheduling import SlotCalendar, scheduling_tools
 
 BACKEND = Path(__file__).parent.parent
@@ -164,3 +175,61 @@ def test_every_seeded_agent_is_valid_and_builds(tmp_path):
         for graph in [store.get_draft(agent_id), *versions]:
             assert validate(graph, TOOLS.keys()) == []
             AgentBuilder.from_dict(graph, TOOLS)
+
+
+# ---- scenarios and runs -------------------------------------------------------
+
+
+BOOKING = {
+    "name": "Books a check-up",
+    "persona": {"name": "Ana Torres"},
+    "goal": "Book a check-up.",
+    "expectations": [{"check": "tool", "tool": "book_slot", "status": "booked"}],
+}
+
+
+def test_scenarios_take_their_id_from_the_file_name(tmp_path, scheduler):
+    write_json(tmp_path / "agents" / scheduler / "scenarios" / "booking.json", BOOKING)
+    assert ScenarioStore(tmp_path).list_scenarios(scheduler) == [{**BOOKING, "id": "booking"}]
+
+
+def test_no_scenarios_yet(tmp_path, scheduler):
+    assert ScenarioStore(tmp_path).list_scenarios(scheduler) == []
+
+
+def test_delete_a_scenario(tmp_path, scheduler):
+    write_json(tmp_path / "agents" / scheduler / "scenarios" / "booking.json", BOOKING)
+    scenarios = ScenarioStore(tmp_path)
+    scenarios.delete_scenario(scheduler, "booking")
+    assert scenarios.list_scenarios(scheduler) == []
+    with pytest.raises(UnknownScenarioError):
+        scenarios.delete_scenario(scheduler, "booking")
+
+
+def test_a_scenario_id_cannot_leave_the_folder(tmp_path, scheduler):
+    with pytest.raises(UnknownScenarioError):
+        ScenarioStore(tmp_path).delete_scenario(scheduler, "../draft")
+
+
+def test_runs_are_kept_and_saved_under_their_id(tmp_path, scheduler):
+    scenarios = ScenarioStore(tmp_path)
+    first = scenarios.create_run(scheduler, {"status": "running"})
+    second = scenarios.create_run(scheduler, {"status": "running"})
+    scenarios.save_run(scheduler, {"id": first, "status": "done"})
+
+    assert scenarios.get_run(scheduler, first) == {"id": first, "status": "done"}
+    assert [r["id"] for r in scenarios.list_runs(scheduler)] == [first, second]
+
+
+def test_an_unknown_run(tmp_path, scheduler):
+    with pytest.raises(UnknownRunError):
+        ScenarioStore(tmp_path).get_run(scheduler, "2026-12-27T20-00-00-000000-abcd")
+    with pytest.raises(UnknownRunError):
+        ScenarioStore(tmp_path).get_run(scheduler, "../draft")
+
+
+def test_the_seed_brings_its_scenarios(tmp_path):
+    data = tmp_path / "data"
+    seed_if_empty(data, BACKEND / "seed")
+    ids = [s["id"] for s in ScenarioStore(data).list_scenarios("scheduler")]
+    assert ids == ["booking", "cancel", "no-slots", "slot-taken"]

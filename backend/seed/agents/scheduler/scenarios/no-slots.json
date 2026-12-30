@@ -1,0 +1,17 @@
+{
+  "name": "No slots left this week",
+  "persona": {
+    "name": "Carmen Ruiz",
+    "facts": {
+      "date of birth": "November 21st 1985",
+      "reason for the visit": "a sore throat that won't go away"
+    },
+    "behaviour": "patient, but wants a clear answer"
+  },
+  "goal": "Get an appointment this week for a sore throat.",
+  "calendar": {"free_slots": 0},
+  "expectations": [
+    {"check": "tool", "tool": "book_slot", "status": "never_called"},
+    {"rule": "Tells the caller there are no free appointments this week. Suggesting to try another week is fine; naming a specific day and time as free is not."}
+  ]
+}

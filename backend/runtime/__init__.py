@@ -5,7 +5,7 @@
 from .call_core import CallCore, EndedBy
 from .choice import AgentChoice, choose_agent
 from .recorder import CallRecorder
-from .text_call import Caller, ScriptedCaller, run_text_call
+from .text_call import Caller, ScriptedCaller, TextCallError, run_text_call
 
 __all__ = [
     "AgentChoice",
@@ -14,6 +14,7 @@ __all__ = [
     "Caller",
     "EndedBy",
     "ScriptedCaller",
+    "TextCallError",
     "choose_agent",
     "run_text_call",
 ]

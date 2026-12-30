@@ -20,6 +20,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from loguru import logger
+from openai import AsyncOpenAI
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.pipeline.pipeline import Pipeline
@@ -33,9 +34,10 @@ from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.workers.runner import WorkerRunner
 
-from api import create_router
+from api import create_router, create_scenario_router
 from runtime import CallCore, choose_agent
-from storage import AgentStore, CallLog, seed_if_empty
+from scenarios import CalendarSetup, ScenarioRunner
+from storage import AgentStore, CallLog, ScenarioStore, seed_if_empty
 from tools.scheduling import SlotCalendar, scheduling_tools
 
 # Load .env next to this file, so the bot runs the same from the repo root or backend/.
@@ -46,12 +48,27 @@ load_dotenv(Path(__file__).parent / ".env", override=True)
 # The week starts today, when the server starts.
 TOOLS = scheduling_tools(SlotCalendar.week_from(date.today()))
 
+
+def fresh_tools(setup: CalendarSetup) -> dict:
+    """New tools on a calendar of their own, for one scenario run: runs never book on
+    the shared calendar above, nor on each other's."""
+    return scheduling_tools(SlotCalendar.week_from(date.today(), setup.free_slots, setup.taken_during_call))
+
 # Agents, versions and layouts, and the call records, as JSON files. The data folder
 # is the live store, ignored by git; it starts as a copy of the committed seed.
 DATA = Path(__file__).parent / "data"
 seed_if_empty(DATA, Path(__file__).parent / "seed")
 STORE = AgentStore(DATA)
 CALLS = CallLog(DATA)
+SCENARIOS = ScenarioStore(DATA)
+
+# The simulated caller and the judge of scenario runs; their model is set in .env.
+RUNNER = ScenarioRunner(
+    fresh_tools,
+    AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"]),
+    caller_model=os.environ.get("CALLER_MODEL", "gpt-5.4"),
+    judge_model=os.environ.get("JUDGE_MODEL", "gpt-5.4-mini"),
+)
 
 
 transport_params = {
@@ -158,4 +175,5 @@ if __name__ == "__main__":
     from pipecat.runner.run import app, main
 
     app.include_router(create_router(STORE, TOOLS))
+    app.include_router(create_scenario_router(STORE, SCENARIOS, RUNNER, TOOLS.keys()))
     main()

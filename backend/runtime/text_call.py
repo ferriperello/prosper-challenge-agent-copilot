@@ -41,6 +41,14 @@ DEFAULT_MAX_TURNS = 20
 # soon as the turn is over; this only guards against a call that hangs.
 END_GRACE_SECS = 10
 
+# How long the bot may take to answer one turn before the call counts as broken.
+TURN_TIMEOUT_SECS = 60
+
+
+class TextCallError(RuntimeError):
+    """The call couldn't run to an end: the pipeline reported an error (such as an
+    LLM API failure), or the bot stopped answering. Says nothing about the agent."""
+
 
 class Caller(Protocol):
     """Who answers the agent in a text call: a script in tests, an LLM in scenarios.
@@ -130,10 +138,19 @@ async def run_text_call(
     flow_manager = core.flow_manager(worker)
 
     started = asyncio.Event()
+    # An error frame doesn't always stop the pipeline; the bot just never answers.
+    # The conversation watches for it and stops the call.
+    failed = asyncio.Event()
+    errors: list[str] = []
 
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(worker, frame):
         started.set()
+
+    @worker.event_handler("on_pipeline_error")
+    async def on_pipeline_error(worker, frame):
+        errors.append(str(frame.error))
+        failed.set()
 
     runner = WorkerRunner(handle_sigint=False)
     await runner.add_workers(worker)
@@ -142,10 +159,15 @@ async def run_text_call(
     await started.wait()
     await core.start(flow_manager)
 
-    ended_by = await _converse(core, tracker, worker, running, caller, max_turns)
-    if not running.done():
-        await worker.cancel()
-    await running
+    try:
+        ended_by = await _converse(core, tracker, worker, running, failed, caller, max_turns)
+    finally:
+        # `finally` runs whether `_converse` returned or raised, so the call never lingers.
+        if not running.done():
+            await worker.cancel()
+        await running
+    if errors:
+        raise TextCallError("; ".join(errors))
     return core.finish(ended_by)
 
 
@@ -154,18 +176,32 @@ async def _converse(
     tracker: TurnTracker,
     worker: PipelineWorker,
     running: asyncio.Task,
+    failed: asyncio.Event,
     caller: Caller,
     max_turns: int,
 ) -> EndedBy:
-    """Answers each bot turn with the caller's, until the call ends; says how it ended."""
+    """Answers each bot turn with the caller's, until the call ends; says how it ended.
+
+    Raises `TextCallError` when the bot doesn't answer within `TURN_TIMEOUT_SECS`.
+    Returns at once when `failed` is set; the caller reports the error.
+    """
     turns = 0
     while True:
         turn = asyncio.create_task(tracker.turn_done.wait())
-        # Waits for whichever comes first: the bot's turn is done, or the call ended.
-        await asyncio.wait({turn, running}, return_when=asyncio.FIRST_COMPLETED)
-        if running.done():
-            turn.cancel()
+        failure = asyncio.create_task(failed.wait())
+        # Waits for whichever comes first: the bot's turn is done, the call ended, or
+        # the pipeline failed. `wait` returns the finished tasks first.
+        done, _ = await asyncio.wait(
+            {turn, failure, running}, timeout=TURN_TIMEOUT_SECS, return_when=asyncio.FIRST_COMPLETED
+        )
+        turn.cancel()
+        failure.cancel()
+        if failed.is_set():
             return "agent"
+        if running.done():
+            return "agent"
+        if not done:
+            raise TextCallError(f"the bot didn't answer within {TURN_TIMEOUT_SECS} s")
         tracker.turn_done.clear()
 
         if core.in_end_node():

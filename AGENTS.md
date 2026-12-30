@@ -31,10 +31,11 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/agent_builder/tool.py` | `Tool`: a function the LLM calls without leaving the node. |
 | `backend/tools/` | The tool catalog: scheduling tools over an in-memory calendar. |
 | `backend/runtime/` | Per call: `choose_agent` (which stored graph runs), `CallRecorder` (the call record), `CallCore` (the agent's side of a call, shared by voice and text calls), and `run_text_call` (a call in text, on the same runtime). |
-| `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`. |
-| `backend/storage/` | `AgentStore` (drafts, versions, layout) and `CallLog` (call records), as JSON files, and `seed_if_empty`. |
-| `backend/data/` | The live store: agents and their calls. Ignored by git; filled from `backend/seed/` at startup when it holds no agents. Tests never read it. |
-| `backend/seed/` | The committed seed: the `scheduler` agent, in the data folder's layout. |
+| `backend/scenarios/` | Scenario tests: the format, the simulated caller, the checks, the judge, and `ScenarioRunner`, which places the text calls and scores them. |
+| `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`: agents and tools in `routes.py`, scenarios and runs in `scenario_routes.py`. |
+| `backend/storage/` | `AgentStore` (drafts, versions, layout), `CallLog` (call records) and `ScenarioStore` (scenarios and runs), as JSON files, and `seed_if_empty`. |
+| `backend/data/` | The live store: agents, their calls, scenarios and runs. Ignored by git; filled from `backend/seed/` at startup when it holds no agents. Tests never read it. |
+| `backend/seed/` | The committed seed: the `scheduler` agent and its scenarios, in the data folder's layout. |
 | `frontend/src/routes/` | File-based TanStack Router routes. `src/routeTree.gen.ts` is generated from them by the Vite plugin. |
 | `frontend/src/app/<feature>/` | One folder per feature: query hooks (`<feature>.client.ts`), components, MSW handlers (`<feature>.mock.ts`), tests. |
 | `frontend/src/app/editor/` | The editor: the Zustand store (the working copy of an agent), the React Flow canvas, the side panel, and the sync that autosaves, validates and saves versions. |
@@ -53,9 +54,9 @@ Read the doc that matches the work before changing that area.
 | [docs/api.md](docs/api.md) | add or change an editor route, or a request or response body |
 | [docs/agent-format.md](docs/agent-format.md) | change the agent JSON format, write an agent, or change how it is compiled |
 | [docs/editor-state.md](docs/editor-state.md) | change the editor's store, canvas or side panel, how the graph maps to React Flow, or how autosave, validation and marks work |
-| [docs/scenarios.md](docs/scenarios.md) | run an agent in text, change how a bot turn or a text call ends, or write tests that call OpenAI |
-| [docs/storage.md](docs/storage.md) | read or write agents, versions, layouts or call records |
-| [docs/tools.md](docs/tools.md) | add or change a tool, or change how tools reach the builder |
+| [docs/scenarios.md](docs/scenarios.md) | write or run scenarios, change the caller, checks, judge or runs, run an agent in text, change how a bot turn or a text call ends, or write tests that call OpenAI |
+| [docs/storage.md](docs/storage.md) | read or write agents, versions, layouts, call records, scenarios or runs |
+| [docs/tools.md](docs/tools.md) | add or change a tool, change the calendar, or change how tools reach the builder |
 | [docs/voice-runtime.md](docs/voice-runtime.md) | change `CallCore`, how a call starts, which agent it runs, what the bot sends to the browser, what a call record holds, or the editor's call panel |
 
 When a change adds a lasting fact that the code doesn't show quickly (a convention, an invariant, a flow, a trap), add it to the matching doc, or add a doc and a row above.

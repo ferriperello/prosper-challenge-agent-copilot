@@ -34,9 +34,73 @@ The record's `ended_by` says which:
 | `"turn_limit"` | the caller took `max_turns` turns and the call is still going; the agent never ended it |
 
 - **A turn taken in an end node is never answered.** Its `turn_done` comes just before Flows ends the call, so answering it would send a turn into a closing call. The runner waits up to `END_GRACE_SECS` for the call to close.
+- **A call that breaks raises `TextCallError`**: a pipeline error (Pipecat's `on_pipeline_error`), or a bot that doesn't finish a turn within `TURN_TIMEOUT_SECS` (60 s). A broken call says nothing about the agent, so a scenario run counts it as an error, not a failure.
 - **Agents vary from run to run.** The example agent often never moves on to `confirm` after booking, and sometimes does. A test on a live call must not assert one path.
+
+## A scenario
+
+One JSON file per scenario, in `backend/data/agents/<id>/scenarios/<scenario id>.json` ([storage.md](storage.md)). The file name is the id. The models are in `backend/scenarios/models.py`.
+
+```json
+{
+  "name": "The chosen slot is taken during the call",
+  "persona": {
+    "name": "Ben Okafor",
+    "facts": {"date of birth": "March 3rd 1978", "reason for the visit": "a follow-up on his blood pressure"},
+    "behaviour": "a little rushed, accepts the first time offered"
+  },
+  "goal": "Book a follow-up appointment this week.",
+  "calendar": {"taken_during_call": 1},
+  "expectations": [
+    {"check": "tool", "tool": "book_slot", "status": "booked"},
+    {"rule": "When the chosen slot turns out to be taken, says so and offers other free times."}
+  ]
+}
+```
+
+- **`persona` and `goal` brief the simulated caller.** It knows its name and the `facts`, and gives them when asked.
+- **`calendar` sets up the calendar the call books in.** Every call gets a fresh week of slots, so runs never share bookings. `free_slots: N` leaves only the first N slots free (0 means a full week). `taken_during_call: N` makes the first N bookings fail as if another caller took the slot during the call, which is a race that happens with many agents on one calendar.
+- **An expectation is either a `check` or a `rule`**, never both. Checks are decided by code; rules by the judge.
+
+| Check | Fields | Passes when |
+|---|---|---|
+| `ends_in` | `node` | the call's last node is `node` |
+| `visits` | `node` | the call entered `node` |
+| `never_visits` | `node` | the call never entered `node` |
+| `tool` | `tool`, `status` | the last result of `tool` had that `status`; `"never_called"` passes when the tool was never called |
+| `ended_by` | `value` | the record's `ended_by` is `agent`, `caller` or `turn_limit` |
+
+A check naming a node the agent doesn't have fails, saying so, so a renamed node shows up instead of passing silently.
+
+## How a scenario runs
+
+`ScenarioRunner.run(scenario, choice)` in `backend/scenarios/runner.py` places `RUNS_PER_SCENARIO` (3) text calls at once and scores each.
+
+1. **The caller** (`LLMCaller`, `backend/scenarios/caller.py`) is a chat model playing the persona. The conversation is turned around: the bot's turns go in as `user` messages and the caller answers as `assistant`, which is how a chat model plays a role. It ends the call by finishing a line with `[HANG UP]`: that line still reaches the agent, and the next `reply` returns `None`.
+2. **Checks** run on the record (`backend/scenarios/checks.py`).
+3. **The judge** (`backend/scenarios/judge.py`) reads the record once for all the rules, and answers each with `passed`, a reason and a quote from the call, through OpenAI structured output (`chat.completions.parse` with a pydantic model).
+4. **A call that hits the turn limit** (`MAX_TURNS`, 15) fails with an extra verdict, since the agent never ended it.
+
+Each call's outcome is `passed` (every verdict passed), `failed`, or `error` (the call broke, or the judge did; the error says which). **A scenario passes only when all three calls pass.**
+
+- **Models:** the caller runs on `CALLER_MODEL` (default `gpt-5.4`) and the judge on `JUDGE_MODEL` (default `gpt-5.4-mini`), both read from `backend/.env`. The agent runs on its own `model`.
+- **The caller's model matters.** gpt-5.4-mini often hung up too soon: on its first line, or right after choosing a time and before the agent booked it, which made correct agents fail. gpt-5.4 waits for the agent.
+- **Write rules about what the agent does, and name what's allowed.** "Never offers a time" failed an agent that said "try next week"; "naming a specific day and time as free is not allowed; suggesting another week is fine" scores it as meant.
+
+## Runs
+
+A run tests the agent's draft against all its scenarios, or the ones named, through the API ([api.md](api.md)). It runs in the background: `POST` answers at once, and the editor polls `GET` for progress.
+
+- **The run stores the graph it tested**, so its result still makes sense after the draft changes.
+- **Progress is saved after every call**: `progress` holds `done` and `of` per scenario.
+- **Every run is kept** under `runs/`. A scenario's last result is taken from the newest run that tested it.
+- **`status: "error"` means the run itself broke**, not the agent. A call that breaks only marks that call as `error`.
+
+## Seeded scenarios
+
+`backend/seed/agents/scheduler/scenarios/` holds four, with made-up callers: a plain booking, a slot taken during the call, a week with no free slots, and a caller who wants to cancel. The example agent has no way to cancel, so the last one fails until the agent says so instead of claiming it cancelled.
 
 ## Tests
 
-- **`make test`** runs the offline tests in `backend/tests/test_text_call.py`: `TurnTracker` fed frame sequences through Pipecat's `run_test` pipeline, `ScriptedCaller`, and the ending rules with mocks of the core and the worker.
+- **`make test`** runs the offline tests: `backend/tests/test_text_call.py` (`TurnTracker` fed frame sequences through Pipecat's `run_test` pipeline, `ScriptedCaller`, and the ending rules with mocks of the core and the worker), `test_scenarios.py` (the format, checks, and the caller, judge and runner with the OpenAI client mocked) and `test_scenario_api.py` (the routes, with the runner mocked).
 - **`make test-live`** runs the tests marked `live`: real calls on OpenAI, about a cent and ten seconds each. They read `OPENAI_API_KEY` from `backend/.env`, and skip without it. A plain `pytest` leaves them out (`addopts = "-m 'not live'"` in `backend/pyproject.toml`).

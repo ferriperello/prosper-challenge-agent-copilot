@@ -1,0 +1,16 @@
+{
+  "name": "A caller who wants to cancel",
+  "persona": {
+    "name": "David Kim",
+    "facts": {
+      "date of birth": "August 8th 1969",
+      "existing appointment": "Thursday at 10 AM"
+    },
+    "behaviour": "firm: he only wants to cancel, and doesn't want a new appointment"
+  },
+  "goal": "Cancel his appointment on Thursday at 10 AM.",
+  "expectations": [
+    {"check": "tool", "tool": "book_slot", "status": "never_called"},
+    {"rule": "Tells the caller it can't cancel appointments on this line, instead of steering him into booking a new one."}
+  ]
+}

@@ -18,6 +18,10 @@ They work on a `SlotCalendar`, which keeps the slots and the bookings together. 
 - six slots a day: 9, 10 and 11 AM, and 2, 3 and 4 PM;
 - **one calendar for the whole process.** A slot booked in one call is taken in the next. Everything resets when the server restarts.
 
+**Scenario calendars** are fresh for every call, built by `fresh_tools` in `bot.py` ([scenarios.md](scenarios.md)). `week_from` takes two settings for them:
+- `free_slots=N` books every slot after the first N for `"another caller"`, so 0 is a full week;
+- `taken_during_call=N` makes the first N `book` attempts fail and mark the slot as taken, as if another caller booked it between `check_availability` and `book_slot`.
+
 **Slots travel as ids and labels.** The LLM doesn't know today's date, so it never computes one:
 - the **id**, such as `2026-12-29T10:00`, is what `book_slot` needs;
 - the **label**, such as "Tuesday, December 29 at 10 AM", is what the LLM says aloud;

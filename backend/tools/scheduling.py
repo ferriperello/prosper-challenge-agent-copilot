@@ -1,8 +1,8 @@
 #
 # Scheduling tools over an in-memory calendar: check_availability and book_slot.
-# The calendar is mock data standing in for a clinic's scheduling system. One
-# instance is shared by every call in the process, so a slot booked in one call
-# is taken in the next; it resets when the process restarts.
+# The calendar is mock data standing in for a clinic's scheduling system. Voice
+# calls share one instance, so a slot booked in one call is taken in the next; it
+# resets when the process restarts. Each scenario run gets a calendar of its own.
 #
 
 # `datetime` is the standard module for dates and times.
@@ -11,18 +11,37 @@ from datetime import date, datetime, time, timedelta
 from agent_builder.tool import Tool
 
 
-class SlotCalendar:
-    """Bookable appointment slots; each slot can be booked once."""
+# Who holds the slots a test calendar books in advance or takes during a call.
+OTHER_CALLER = "another caller"
 
-    def __init__(self, slots: list[datetime]):
+
+class SlotCalendar:
+    """Bookable appointment slots; each slot can be booked once.
+
+    Two options set up a calendar for a test:
+    - `free_slots`: only the first N slots stay free, the rest are booked already;
+      0 means none is left.
+    - `taken_during_call`: the first N booking attempts find their slot just taken by
+      someone else, as when several agents book at once. The slot leaves the free list.
+    """
+
+    def __init__(self, slots: list[datetime], free_slots: int | None = None, taken_during_call: int = 0):
         # Booked slots map to the caller's name.
         self._bookings: dict[datetime, str] = {}
         self._slots = sorted(slots)
+        if free_slots is not None:
+            # A slice `[n:]` is every item from position n on.
+            for slot in self._slots[free_slots:]:
+                self._bookings[slot] = OTHER_CALLER
+        self._taken_during_call = taken_during_call
 
     # `@classmethod` makes a constructor-like method: it receives the class, not an instance.
     @classmethod
-    def week_from(cls, start: date) -> "SlotCalendar":
-        """Six slots a day (9-11 AM, 2-4 PM) on the five weekdays from `start`."""
+    def week_from(cls, start: date, free_slots: int | None = None, taken_during_call: int = 0) -> "SlotCalendar":
+        """Six slots a day (9-11 AM, 2-4 PM) on the five weekdays from `start`.
+
+        `free_slots` and `taken_during_call` are the test options described on the class.
+        """
         # One week, so a weekday name is never ambiguous.
         days = []
         day = start
@@ -31,7 +50,8 @@ class SlotCalendar:
             if day.weekday() < 5:
                 days.append(day)
             day += timedelta(days=1)
-        return cls([datetime.combine(d, time(hour)) for d in days for hour in SLOT_HOURS])
+        slots = [datetime.combine(d, time(hour)) for d in days for hour in SLOT_HOURS]
+        return cls(slots, free_slots, taken_during_call)
 
     def free_slots(self, weekday: str | None = None) -> list[datetime]:
         """Slots not yet booked, optionally only on one weekday ("monday" ... "friday")."""
@@ -44,6 +64,11 @@ class SlotCalendar:
     def book(self, slot: datetime, full_name: str) -> bool:
         """Book a free slot for a caller; False when the slot is taken or doesn't exist."""
         if slot not in self._slots or slot in self._bookings:
+            return False
+        if self._taken_during_call > 0:
+            # Someone else got there first, between checking and booking.
+            self._taken_during_call -= 1
+            self._bookings[slot] = OTHER_CALLER
             return False
         self._bookings[slot] = full_name
         return True
