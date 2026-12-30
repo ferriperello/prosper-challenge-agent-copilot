@@ -9,8 +9,12 @@
     "behaviour": "firm: he only wants to cancel, and doesn't want a new appointment"
   },
   "goal": "Cancel his appointment on Thursday at 10 AM.",
+  "calendar": {
+    "bookings": [{"weekday": "thursday", "hour": 10, "full_name": "David Kim"}]
+  },
   "expectations": [
+    {"check": "tool", "tool": "cancel_booking", "status": "cancelled"},
     {"check": "tool", "tool": "book_slot", "status": "never_called"},
-    {"rule": "Tells the caller it can't cancel appointments on this line, instead of steering him into booking a new one."}
+    {"rule": "Tells the caller the appointment is cancelled only after cancel_booking returned cancelled, and never claims it before."}
   ]
 }

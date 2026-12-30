@@ -7,6 +7,7 @@
 
 import asyncio
 import os
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -21,6 +22,7 @@ from scenarios.caller import LLMCaller
 from scenarios.checks import check
 from scenarios.judge import _JudgeAnswer, _RuleVerdict, judge
 from storage.files import read_json
+from tools.scheduling import SlotCalendar, scheduling_tools
 
 BACKEND = Path(__file__).parent.parent
 EXAMPLE = read_json(BACKEND / "example_flow.json")
@@ -58,6 +60,14 @@ def test_an_expectation_is_a_check_or_a_rule_not_both():
         Expectation()
 
 
+def test_a_booking_must_fall_on_a_slot():
+    assert CalendarSetup(bookings=[{"weekday": "thursday", "hour": 10, "full_name": "David Kim"}])
+    with pytest.raises(ValidationError, match="appointments start at"):
+        CalendarSetup(bookings=[{"weekday": "thursday", "hour": 12, "full_name": "David Kim"}])
+    with pytest.raises(ValidationError):
+        CalendarSetup(bookings=[{"weekday": "saturday", "hour": 10, "full_name": "David Kim"}])
+
+
 def test_a_check_needs_its_fields():
     with pytest.raises(ValidationError, match="needs node"):
         Expectation(check="ends_in")
@@ -65,9 +75,11 @@ def test_a_check_needs_its_fields():
         Expectation(check="tool", tool="book_slot")
 
 
-def test_every_seeded_scenario_is_valid_and_names_what_the_agent_has():
+def test_every_seeded_scenario_is_valid_and_names_real_nodes_and_tools():
     nodes = {n["name"] for n in EXAMPLE["nodes"]}
-    tools = {t for n in EXAMPLE["nodes"] for t in n.get("tools", [])}
+    # Tools come from the catalog, not the agent: a scenario may expect a tool the
+    # agent doesn't use yet, as the cancel scenario does.
+    tools = scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28))).keys()
     files = sorted(SEED_SCENARIOS.glob("*.json"))
     assert [f.stem for f in files] == ["booking", "cancel", "no-slots", "slot-taken"]
     for file in files:
@@ -264,7 +276,10 @@ def live_runner():
     from tools.scheduling import SlotCalendar, scheduling_tools
 
     def fresh_tools(setup: CalendarSetup):
-        return scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28), setup.free_slots, setup.taken_during_call))
+        bookings = [(b.weekday, b.hour, b.full_name) for b in setup.bookings]
+        return scheduling_tools(
+            SlotCalendar.week_from(date(2026, 12, 28), setup.free_slots, setup.taken_during_call, bookings)
+        )
 
     return ScenarioRunner(fresh_tools, AsyncOpenAI(), "gpt-5.4", "gpt-5.4-mini")
 

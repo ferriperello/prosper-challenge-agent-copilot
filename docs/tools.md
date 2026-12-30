@@ -18,9 +18,10 @@ They work on a `SlotCalendar`, which keeps the slots and the bookings together. 
 - six slots a day: 9, 10 and 11 AM, and 2, 3 and 4 PM;
 - **one calendar for the whole process.** A slot booked in one call is taken in the next. Everything resets when the server restarts.
 
-**Scenario calendars** are fresh for every call, built by `fresh_tools` in `bot.py` ([scenarios.md](scenarios.md)). `week_from` takes two settings for them:
+**Scenario calendars** are fresh for every call, built by `fresh_tools` in `bot.py` ([scenarios.md](scenarios.md)). `week_from` takes three settings for them:
 - `free_slots=N` books every slot after the first N for `"another caller"`, so 0 is a full week;
-- `taken_during_call=N` makes the first N `book` attempts fail and mark the slot as taken, as if another caller booked it between `check_availability` and `book_slot`.
+- `taken_during_call=N` makes the first N `book` attempts fail and mark the slot as taken, as if another caller booked it between `check_availability` and `book_slot`;
+- `bookings=[("thursday", 10, "David Kim")]` holds appointments made before the call, by weekday and hour, since the week's dates move. A weekday or hour with no slot raises `ValueError`.
 
 **Slots travel as ids and labels.** The LLM doesn't know today's date, so it never computes one:
 - the **id**, such as `2026-12-29T10:00`, is what `book_slot` needs;
@@ -31,6 +32,13 @@ They work on a `SlotCalendar`, which keeps the slots and the bookings together. 
 |---|---|---|
 | `check_availability` | `weekday` (optional): `"monday"` … `"friday"` | `{"slots": [{"id": "2026-12-29T10:00", "label": "Tuesday, December 29 at 10 AM"}, …]}`, free slots only |
 | `book_slot` | `slot` (an id from `check_availability`), `full_name`, both required | `{"status": "booked", "slot": …, "label": …}`, or `{"status": "unavailable", "message": …}` when the slot is taken, unknown, or not an id |
+| `find_booking` | `full_name`, required | `{"bookings": [{"id": …, "label": …}, …]}`, the slots booked under that name; empty when none |
+| `cancel_booking` | `slot` (an id from `find_booking`), `full_name`, both required | `{"status": "cancelled", "slot": …, "label": …}`, or `{"status": "not_found", "message": …}` when that slot isn't booked under that name, or isn't an id |
+
+- **Cancelling works like booking: look, then act.** `find_booking` gives ids and labels, the agent reads the booking back, and `cancel_booking` takes the id. The LLM never computes a date.
+- **Names match ignoring case and extra spaces**, and a booking cancels only under the name it was made with, so a caller can't cancel someone else's slot.
+- **Rescheduling is cancel plus book.** There's no tool for it.
+- **The seed agent doesn't use the cancel tools.** Its greeting offers to cancel, but nothing in the graph can; that is left for the agent's editor (or the Copilot) to wire in.
 
 ## Traps
 

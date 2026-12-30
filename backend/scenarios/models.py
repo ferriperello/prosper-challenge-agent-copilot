@@ -13,7 +13,9 @@ from typing import Literal, Optional
 
 # `computed_field` adds a read-only value, worked out from the others, to what a
 # model returns; `model_validator` checks the model as a whole once it's built.
-from pydantic import BaseModel, Field, computed_field, model_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+
+from tools.scheduling import SLOT_HOURS
 
 # The checks code can decide from a call record.
 CheckName = Literal["ends_in", "visits", "never_visits", "tool", "ended_by"]
@@ -32,6 +34,24 @@ class Persona(BaseModel):
     behaviour: str = ""
 
 
+class Booking(BaseModel):
+    """An appointment the calendar holds before the call, such as the caller's own."""
+
+    # A weekday and an hour, not a date: every run's calendar is the week from today.
+    weekday: Literal["monday", "tuesday", "wednesday", "thursday", "friday"]
+    hour: int
+    full_name: str
+
+    # `field_validator` checks one field as the model is built; raising ValueError
+    # makes pydantic refuse the data with that message.
+    @field_validator("hour")
+    @classmethod
+    def _is_a_slot(cls, hour: int) -> int:
+        if hour not in SLOT_HOURS:
+            raise ValueError(f"appointments start at {SLOT_HOURS}, not {hour}")
+        return hour
+
+
 class CalendarSetup(BaseModel):
     """The state of a run's own calendar. Every run gets a fresh one."""
 
@@ -40,6 +60,8 @@ class CalendarSetup(BaseModel):
     free_slots: Optional[int] = Field(default=None, ge=0)
     # The first N booking attempts find their slot just taken by someone else.
     taken_during_call: int = Field(default=0, ge=0)
+    # Appointments already made when the call starts.
+    bookings: list[Booking] = []
 
 
 class Expectation(BaseModel):

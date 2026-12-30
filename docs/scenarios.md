@@ -59,7 +59,7 @@ One JSON file per scenario, in `backend/data/agents/<id>/scenarios/<scenario id>
 ```
 
 - **`persona` and `goal` brief the simulated caller.** It knows its name and the `facts`, and gives them when asked.
-- **`calendar` sets up the calendar the call books in.** Every call gets a fresh week of slots, so runs never share bookings. `free_slots: N` leaves only the first N slots free (0 means a full week). `taken_during_call: N` makes the first N bookings fail as if another caller took the slot during the call, which is a race that happens with many agents on one calendar.
+- **`calendar` sets up the calendar the call books in.** Every call gets a fresh week of slots, so runs never share bookings. `free_slots: N` leaves only the first N slots free (0 means a full week). `taken_during_call: N` makes the first N bookings fail as if another caller took the slot during the call, which is a race that happens with many agents on one calendar. `bookings` lists appointments made before the call, such as `{"weekday": "thursday", "hour": 10, "full_name": "David Kim"}`; a weekday and an hour, because the week moves with the date. A weekday outside Monday to Friday, or an hour that isn't a slot, is refused when the scenario loads.
 - **An expectation is either a `check` or a `rule`**, never both. Checks are decided by code; rules by the judge.
 
 | Check | Fields | Passes when |
@@ -85,6 +85,7 @@ Each call's outcome is `passed` (every verdict passed), `failed`, or `error` (th
 
 - **Models:** the caller runs on `CALLER_MODEL` (default `gpt-5.4`) and the judge on `JUDGE_MODEL` (default `gpt-5.4-mini`), both read from `backend/.env`. The agent runs on its own `model`.
 - **The caller's model matters.** gpt-5.4-mini often hung up too soon: on its first line, or right after choosing a time and before the agent booked it, which made correct agents fail. gpt-5.4 waits for the agent.
+- **A scenario may expect a tool the agent doesn't use yet.** Checks name tools from the catalog, not from the agent, so a scenario can describe the fix before it exists.
 - **Write rules about what the agent does, and name what's allowed.** "Never offers a time" failed an agent that said "try next week"; "naming a specific day and time as free is not allowed; suggesting another week is fine" scores it as meant.
 
 ## Runs
@@ -98,7 +99,7 @@ A run tests the agent's draft against all its scenarios, or the ones named, thro
 
 ## Seeded scenarios
 
-`backend/seed/agents/scheduler/scenarios/` holds four, with made-up callers: a plain booking, a slot taken during the call, a week with no free slots, and a caller who wants to cancel. The example agent has no way to cancel, so the last one fails until the agent says so instead of claiming it cancelled.
+`backend/seed/agents/scheduler/scenarios/` holds four, with made-up callers: a plain booking, a slot taken during the call, a week with no free slots, and a caller who wants to cancel an appointment he already has. The cancel tools exist, but the example agent doesn't use them, so the last one fails until a cancel path is wired in: it expects `cancel_booking` to return `cancelled`.
 
 ## Tests
 

@@ -167,7 +167,7 @@ def test_validate_returns_issues_and_stores_nothing(client, data):
 
 def test_list_tools(client):
     tools = client.get("/tools").json()
-    assert [t["name"] for t in tools] == ["check_availability", "book_slot"]
+    assert [t["name"] for t in tools] == ["check_availability", "book_slot", "find_booking", "cancel_booking"]
     assert tools[1]["required"] == ["slot", "full_name"]
 
 

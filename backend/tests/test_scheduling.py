@@ -1,5 +1,5 @@
 #
-# Tests for the scheduling calendar, its two tools, and how the builder runs a tool.
+# Tests for the scheduling calendar, its tools, and how the builder runs a tool.
 #
 
 # `asyncio` is the standard module for running `async` functions; `asyncio.run`
@@ -57,6 +57,33 @@ def test_a_slot_is_booked_only_once(calendar):
 
 def test_a_slot_outside_the_week_cannot_be_booked(calendar):
     assert not calendar.book(datetime(2026, 12, 29, 12), "Ana Puig")
+
+
+def test_existing_bookings_are_placed_by_weekday_and_hour():
+    calendar = SlotCalendar.week_from(MONDAY, bookings=[("thursday", 10, "David Kim")])
+    assert calendar.bookings_of("David Kim") == [datetime(2026, 12, 31, 10)]
+    assert datetime(2026, 12, 31, 10) not in calendar.free_slots()
+
+
+@pytest.mark.parametrize("weekday, hour", [("saturday", 10), ("thursday", 12)])
+def test_a_booking_outside_the_slots_is_refused(weekday, hour):
+    with pytest.raises(ValueError):
+        SlotCalendar.week_from(MONDAY, bookings=[(weekday, hour, "David Kim")])
+
+
+def test_a_booking_is_found_and_cancelled_by_name_ignoring_case_and_spaces(calendar):
+    calendar.book(datetime(2026, 12, 31, 10), "David Kim")
+    assert calendar.bookings_of(" david  KIM ") == [datetime(2026, 12, 31, 10)]
+    assert calendar.cancel(datetime(2026, 12, 31, 10), "david kim")
+    assert calendar.bookings_of("David Kim") == []
+    assert datetime(2026, 12, 31, 10) in calendar.free_slots()
+
+
+def test_nobody_cancels_someone_elses_booking(calendar):
+    calendar.book(datetime(2026, 12, 31, 10), "David Kim")
+    assert not calendar.cancel(datetime(2026, 12, 31, 10), "Ana Torres")
+    assert not calendar.cancel(datetime(2026, 12, 31, 11), "David Kim")
+    assert calendar.bookings_of("David Kim") == [datetime(2026, 12, 31, 10)]
 
 
 # ---- tools ------------------------------------------------------------------
@@ -127,3 +154,19 @@ def test_builder_runs_a_tool_and_stays_in_the_node(tools):
 
     assert result["status"] == "booked"
     assert next_node is None
+
+
+def test_find_booking_then_cancel_booking():
+    tools = scheduling_tools(SlotCalendar.week_from(MONDAY, bookings=[("thursday", 10, "David Kim")]))
+    found = tools["find_booking"].run({"full_name": "David Kim"})
+    assert found == {"bookings": [{"id": "2026-12-31T10:00", "label": "Thursday, December 31 at 10 AM"}]}
+    cancelled = tools["cancel_booking"].run({"slot": "2026-12-31T10:00", "full_name": "David Kim"})
+    assert cancelled == {"status": "cancelled", "slot": "2026-12-31T10:00", "label": "Thursday, December 31 at 10 AM"}
+    assert tools["find_booking"].run({"full_name": "David Kim"}) == {"bookings": []}
+
+
+@pytest.mark.parametrize("slot", ["2026-12-31T11:00", "Thursday at 10 AM"])
+def test_cancel_booking_not_found(slot):
+    tools = scheduling_tools(SlotCalendar.week_from(MONDAY, bookings=[("thursday", 10, "David Kim")]))
+    result = tools["cancel_booking"].run({"slot": slot, "full_name": "David Kim"})
+    assert result["status"] == "not_found"

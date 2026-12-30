@@ -29,7 +29,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/agent_builder/builder.py` | `AgentBuilder`: loads and validates an agent, and compiles it into Pipecat Flows nodes. |
 | `backend/agent_builder/validation.py` | `validate`: every issue in an agent, as errors and warnings. |
 | `backend/agent_builder/tool.py` | `Tool`: a function the LLM calls without leaving the node. |
-| `backend/tools/` | The tool catalog: scheduling tools over an in-memory calendar. |
+| `backend/tools/` | The tool catalog: tools to book and cancel over an in-memory calendar. |
 | `backend/runtime/` | Per call: `choose_agent` (which stored graph runs), `CallRecorder` (the call record), `CallCore` (the agent's side of a call, shared by voice and text calls), and `run_text_call` (a call in text, on the same runtime). |
 | `backend/scenarios/` | Scenario tests: the format, the simulated caller, the checks, the judge, and `ScenarioRunner`, which places the text calls and scores them. |
 | `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`: agents and tools in `routes.py`, scenarios and runs in `scenario_routes.py`. |

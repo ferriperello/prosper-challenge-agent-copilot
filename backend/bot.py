@@ -52,7 +52,9 @@ TOOLS = scheduling_tools(SlotCalendar.week_from(date.today()))
 def fresh_tools(setup: CalendarSetup) -> dict:
     """New tools on a calendar of their own, for one scenario run: runs never book on
     the shared calendar above, nor on each other's."""
-    return scheduling_tools(SlotCalendar.week_from(date.today(), setup.free_slots, setup.taken_during_call))
+    bookings = [(b.weekday, b.hour, b.full_name) for b in setup.bookings]
+    calendar = SlotCalendar.week_from(date.today(), setup.free_slots, setup.taken_during_call, bookings)
+    return scheduling_tools(calendar)
 
 # Agents, versions and layouts, and the call records, as JSON files. The data folder
 # is the live store, ignored by git; it starts as a copy of the committed seed.
