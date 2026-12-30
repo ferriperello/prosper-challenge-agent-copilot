@@ -60,7 +60,7 @@ One JSON file per scenario, in `backend/data/agents/<id>/scenarios/<scenario id>
 
 - **`persona` and `goal` brief the simulated caller.** It knows its name and the `facts`, and gives them when asked.
 - **`calendar` sets up the calendar the call books in.** Every call gets a fresh week of slots, so runs never share bookings. `free_slots: N` leaves only the first N slots free (0 means a full week). `taken_during_call: N` makes the first N bookings fail as if another caller took the slot during the call, which is a race that happens with many agents on one calendar. `bookings` lists appointments made before the call, such as `{"weekday": "thursday", "hour": 10, "full_name": "David Kim"}`; a weekday and an hour, because the week moves with the date. A weekday outside Monday to Friday, or an hour that isn't a slot, is refused when the scenario loads.
-- **An expectation is either a `check` or a `rule`**, never both. Checks are decided by code; rules by the judge.
+- **An expectation is either a `check` or a `rule`**, never both. Checks are decided by code; rules by the judge. Each one is sent with a `description` in words, for the run view.
 
 | Check | Fields | Passes when |
 |---|---|---|
@@ -78,7 +78,7 @@ A check naming a node the agent doesn't have fails, saying so, so a renamed node
 
 1. **The caller** (`LLMCaller`, `backend/scenarios/caller.py`) is a chat model playing the persona. The conversation is turned around: the bot's turns go in as `user` messages and the caller answers as `assistant`, which is how a chat model plays a role. It ends the call by finishing a line with `[HANG UP]`: that line still reaches the agent, and the next `reply` returns `None`.
 2. **Checks** run on the record (`backend/scenarios/checks.py`).
-3. **The judge** (`backend/scenarios/judge.py`) reads the record once for all the rules, and answers each with `passed`, a reason and a quote from the call, through OpenAI structured output (`chat.completions.parse` with a pydantic model).
+3. **The judge** (`backend/scenarios/judge.py`) reads the record once for all the rules, with each function call in its place in the transcript, and answers each with `passed`, a reason and a quote from the call, through OpenAI structured output (`chat.completions.parse` with a pydantic model).
 4. **A call that hits the turn limit** (`MAX_TURNS`, 15) fails with an extra verdict, since the agent never ended it.
 
 Each call's outcome is `passed` (every verdict passed), `failed`, or `error` (the call broke, or the judge did; the error says which). **A scenario passes only when all three calls pass.**

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   edgesOf,
+  functionOf,
   type Graph,
   type GraphEdge,
   type GraphNode,
@@ -144,7 +145,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
           : selection?.kind === 'edge'
             ? stillThere(selection.source) &&
               edgesOf(nodesOf(graph)[nodeIds.indexOf(selection.source)]).some(
-                (edge) => edge.function === selection.function,
+                (edge) => functionOf(edge) === selection.function,
               )
             : true;
       set({
@@ -307,7 +308,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       const node = nodesOf(get().graph)[index];
       replaceNode(index, {
         ...node,
-        edges: edgesOf(node).map((edge) => (edge.function === fn ? patch(edge, fields) : edge)),
+        edges: edgesOf(node).map((edge) => (functionOf(edge) === fn ? patch(edge, fields) : edge)),
       });
       // A renamed function keeps its edge selected.
       const { selection } = get();
@@ -325,7 +326,10 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       const index = indexOf(source);
       if (index === -1) return;
       const node = nodesOf(get().graph)[index];
-      replaceNode(index, { ...node, edges: edgesOf(node).filter((edge) => edge.function !== fn) });
+      replaceNode(index, {
+        ...node,
+        edges: edgesOf(node).filter((edge) => functionOf(edge) !== fn),
+      });
       const { selection } = get();
       if (selection?.kind === 'edge' && selection.source === source && selection.function === fn) {
         set({ selection: null });

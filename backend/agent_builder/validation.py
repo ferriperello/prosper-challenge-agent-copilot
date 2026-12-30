@@ -41,7 +41,8 @@ class Issue:
     # A node with a blank name is reported by its name as stored, or "" when it has none,
     # so the editor can still find it.
     node: str | None = None
-    # The edge function the issue is about, when it is about one edge.
+    # The edge function the issue is about, when it is about one edge: as stored, or ""
+    # for an edge with no function.
     function: str | None = None
 
 
@@ -105,8 +106,12 @@ def _check_edges_shape(edges: object, label: str, node: str | None) -> list[Issu
         if not isinstance(edge, dict):
             issues.append(_missing(f"Edge {position} of '{label}' is not an object.", node))
             continue
-        function = None if _blank(edge.get("function")) else edge["function"]
-        edge_label = function or f"edge {position}"
+        blank = _blank(edge.get("function"))
+        edge_label = f"edge {position}" if blank else edge["function"]
+        # Issues name the edge by its function as stored, or "" when it has none, as they
+        # name a blank node; the editor finds the edge that way.
+        stored = edge.get("function")
+        function = stored if isinstance(stored, str) else ""
         for key in ("function", "description", "target"):
             if _blank(edge.get(key)):
                 issues.append(_missing(f"'{edge_label}' in '{label}' has no '{key}'.", node, function))

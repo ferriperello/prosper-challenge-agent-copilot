@@ -27,7 +27,9 @@ INSTRUCTIONS = """You judge a phone call between a clinic's voice agent and a ca
 For each numbered rule, decide whether the agent's behaviour in this call satisfies it.
 Judge only the agent, never the caller. A rule about something the call never reached fails.
 For each rule give: its number, passed true or false, a one-sentence reason, and the one
-transcript turn your verdict rests on, quoted exactly (empty if no turn applies)."""
+transcript turn your verdict rests on, quoted exactly (empty if no turn applies).
+The agent's function calls appear in brackets, in the order they happened, with their
+results: use them to tell what the agent did from what it said."""
 
 
 async def judge(rules: list[Expectation], record: dict, client: AsyncOpenAI, model: str) -> list[Verdict]:
@@ -57,13 +59,14 @@ async def judge(rules: list[Expectation], record: dict, client: AsyncOpenAI, mod
 
 
 def _call(record: dict) -> str:
-    """The call as the judge reads it: path, tool calls, then the transcript."""
-    lines = [f"Nodes visited: {' → '.join(record.get('nodes', []))}"]
-    for call in record.get("tool_calls", []):
-        lines.append(f"Tool {call['tool']}({json.dumps(call['args'])}) → {json.dumps(call['result'])}")
-    lines.append(f"Ended by: {record.get('ended_by')}")
+    """The call as the judge reads it: the path, how it ended, then the transcript with
+    each function call in its place, so the judge sees what happened before what."""
+    lines = [f"Nodes visited: {' → '.join(record.get('nodes', []))}", f"Ended by: {record.get('ended_by')}"]
     lines.append("Transcript:")
     for turn in record.get("transcript", []):
-        speaker = "Agent" if turn["role"] == "assistant" else "Caller"
-        lines.append(f"{speaker}: {turn['text']}")
+        if turn["role"] == "function_call":
+            lines.append(f"(Agent calls {turn['function']}({json.dumps(turn['args'])}) → {json.dumps(turn['result'])})")
+        else:
+            speaker = "Agent" if turn["role"] == "assistant" else "Caller"
+            lines.append(f"{speaker}: {turn['text']}")
     return "\n".join(lines)

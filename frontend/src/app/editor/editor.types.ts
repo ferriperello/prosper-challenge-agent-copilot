@@ -24,3 +24,6 @@ export type Selection =
 // The graph's lists, with the defaults the format allows when a key is absent.
 export const nodesOf = (graph: Graph): GraphNode[] => graph.nodes ?? [];
 export const edgesOf = (node: GraphNode): GraphEdge[] => node.edges ?? [];
+// An edge's function name, or '' when it has none: how selections, marks and issues name
+// an edge, as they name an unnamed node ''.
+export const functionOf = (edge: GraphEdge): string => edge.function ?? '';

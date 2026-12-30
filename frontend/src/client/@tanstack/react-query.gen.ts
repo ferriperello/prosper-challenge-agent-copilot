@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createAgent, getAgent, listAgents, listTools, type Options, saveDraft, saveVersion, validateGraph } from '../sdk.gen';
-import type { CreateAgentData, CreateAgentError, CreateAgentResponse, GetAgentData, GetAgentError, GetAgentResponse, ListAgentsData, ListAgentsResponse, ListToolsData, ListToolsResponse, SaveDraftData, SaveDraftError, SaveDraftResponse, SaveVersionData, SaveVersionError, SaveVersionResponse, ValidateGraphData, ValidateGraphError, ValidateGraphResponse } from '../types.gen';
+import { createAgent, deleteScenario, getAgent, getRun, listAgents, listScenarios, listTools, type Options, saveDraft, saveVersion, startRun, validateGraph } from '../sdk.gen';
+import type { CreateAgentData, CreateAgentError, CreateAgentResponse, DeleteScenarioData, DeleteScenarioError, DeleteScenarioResponse, GetAgentData, GetAgentError, GetAgentResponse, GetRunData, GetRunError, GetRunResponse, ListAgentsData, ListAgentsResponse, ListScenariosData, ListScenariosError, ListScenariosResponse, ListToolsData, ListToolsResponse, SaveDraftData, SaveDraftError, SaveDraftResponse, SaveVersionData, SaveVersionError, SaveVersionResponse, StartRunData, StartRunError, StartRunResponse, ValidateGraphData, ValidateGraphError, ValidateGraphResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -165,4 +165,80 @@ export const listToolsOptions = (options?: Options<ListToolsData>) => queryOptio
         return data;
     },
     queryKey: listToolsQueryKey(options)
+});
+
+export const listScenariosQueryKey = (options: Options<ListScenariosData>) => createQueryKey('listScenarios', options);
+
+/**
+ * List Scenarios
+ *
+ * Each scenario, with the result of the latest run that tested it.
+ */
+export const listScenariosOptions = (options: Options<ListScenariosData>) => queryOptions<ListScenariosResponse, ListScenariosError, ListScenariosResponse, ReturnType<typeof listScenariosQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listScenarios({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listScenariosQueryKey(options)
+});
+
+/**
+ * Delete Scenario
+ */
+export const deleteScenarioMutation = (options?: Partial<Options<DeleteScenarioData>>): UseMutationOptions<DeleteScenarioResponse, DeleteScenarioError, Options<DeleteScenarioData>> => {
+    const mutationOptions: UseMutationOptions<DeleteScenarioResponse, DeleteScenarioError, Options<DeleteScenarioData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteScenario({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Start Run
+ *
+ * Start running scenarios against the draft: all of them, or the ones named.
+ *
+ * Refused with the issues when the draft has errors, since no call could run.
+ */
+export const startRunMutation = (options?: Partial<Options<StartRunData>>): UseMutationOptions<StartRunResponse, StartRunError, Options<StartRunData>> => {
+    const mutationOptions: UseMutationOptions<StartRunResponse, StartRunError, Options<StartRunData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startRun({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getRunQueryKey = (options: Options<GetRunData>) => createQueryKey('getRun', options);
+
+/**
+ * Get Run
+ */
+export const getRunOptions = (options: Options<GetRunData>) => queryOptions<GetRunResponse, GetRunError, GetRunResponse, ReturnType<typeof getRunQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getRun({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getRunQueryKey(options)
 });

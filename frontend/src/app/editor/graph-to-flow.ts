@@ -2,6 +2,7 @@ import { type Edge, MarkerType, type Node } from '@xyflow/react';
 import {
   END,
   edgesOf,
+  functionOf,
   type Graph,
   type GraphNode,
   type Issue,
@@ -57,12 +58,12 @@ export const isCardMarked = (node: GraphNode, marks: Issue[]) =>
   marks.some(
     (mark) =>
       mark.node === (node.name ?? '') &&
-      (!mark.function || !edgesOf(node).some((edge) => edge.function === mark.function)),
+      (mark.function == null || !edgesOf(node).some((edge) => functionOf(edge) === mark.function)),
   );
 
 // Whether a mark lands on the edge `fn` out of `node`.
 export const isEdgeMarked = (node: GraphNode, fn: string, marks: Issue[]) =>
-  marks.some((mark) => mark.node === (node.name ?? '') && !!mark.function && mark.function === fn);
+  marks.some((mark) => mark.node === (node.name ?? '') && mark.function === fn);
 
 // Cards with the same name share one stored position; each repeat is nudged down so
 // it stays visible while the issues panel reports the duplicate.
@@ -172,10 +173,10 @@ export function toFlowEdges(
         selected:
           selection?.kind === 'edge' &&
           selection.source === source &&
-          selection.function === edge.function,
+          selection.function === functionOf(edge),
         data: {
-          function: edge.function ?? '',
-          marked: isEdgeMarked(node, edge.function ?? '', marks),
+          function: functionOf(edge),
+          marked: isEdgeMarked(node, functionOf(edge), marks),
         },
         markerEnd: arrow,
       });

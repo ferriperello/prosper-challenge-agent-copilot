@@ -15,6 +15,7 @@ from typing import Literal, Optional
 # model returns; `model_validator` checks the model as a whole once it's built.
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
+from runtime.record import CallRecord
 from tools.scheduling import SLOT_HOURS
 
 # The checks code can decide from a call record.
@@ -102,7 +103,11 @@ class Expectation(BaseModel):
             raise ValueError(f"the '{self.check}' check needs {', '.join(missing)}")
         return self
 
-    def describe(self) -> str:
+    # A computed field is sent with the model but never read from input, so a stored
+    # scenario doesn't need it; `@property` makes it read like an attribute.
+    @computed_field
+    @property
+    def description(self) -> str:
         """The expectation in words, for the run view."""
         if self.rule is not None:
             return self.rule
@@ -142,7 +147,7 @@ class RunResult(BaseModel):
     outcome: Literal["passed", "failed", "error"]
     verdicts: list[Verdict] = []
     # The call record; none when the call couldn't run.
-    record: Optional[dict] = None
+    record: Optional[CallRecord] = None
     error: Optional[str] = None
 
 

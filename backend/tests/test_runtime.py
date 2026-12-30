@@ -75,19 +75,66 @@ MESSAGES = [
     {"role": "developer", "content": "Greet the caller and ask why they are calling."},
     {"role": "assistant", "content": "Hi, this is Prosper Clinic. How can I help you today?"},
     {"role": "user", "content": "I'd like to book a check-up."},
-    # A turn where the LLM only calls a function has no text.
-    {"role": "assistant", "content": None, "tool_calls": [{"id": "call_1", "type": "function"}]},
-    {"role": "tool", "tool_call_id": "call_1", "content": '{"status": "success"}'},
+    # A turn where the LLM only calls a function has no text. Pipecat runs it as an
+    # async task: the tool message says it's running, and a developer message, matched
+    # by tool_call_id, brings the result. This is how Pipecat 1.4 stores them.
+    {
+        "role": "assistant",
+        "tool_calls": [
+            {
+                "id": "call_1",
+                "type": "function",
+                "function": {"name": "choose_intent", "arguments": '{"intent": "book"}'},
+            }
+        ],
+    },
+    {
+        "role": "tool",
+        "tool_call_id": "call_1",
+        "content": '{"type": "async_tool", "status": "running", "tool_call_id": "call_1"}',
+    },
+    {
+        "role": "developer",
+        "content": '{"type": "async_tool", "status": "finished", "tool_call_id": "call_1",'
+        ' "result": "{\\"status\\": \\"success\\", \\"intent\\": \\"book\\"}"}',
+    },
+    {"role": "developer", "content": "Collect the caller's full name."},
     {"role": "assistant", "content": [{"type": "text", "text": "Sure. What's your full name?"}]},
+    {"role": "user", "content": "Ana Torres."},
+    # A function whose result comes straight in the tool message.
+    {
+        "role": "assistant",
+        "tool_calls": [
+            {
+                "id": "call_2",
+                "type": "function",
+                "function": {"name": "check_availability", "arguments": "{}"},
+            }
+        ],
+    },
+    {"role": "tool", "tool_call_id": "call_2", "content": '{"slots": []}'},
 ]
 
 
-def test_transcript_keeps_only_text_turns():
+def test_transcript_holds_text_turns_and_function_calls_in_order():
     assert transcript(MESSAGES) == [
         {"role": "assistant", "text": "Hi, this is Prosper Clinic. How can I help you today?"},
         {"role": "user", "text": "I'd like to book a check-up."},
+        {
+            "role": "function_call",
+            "function": "choose_intent",
+            "args": {"intent": "book"},
+            "result": {"status": "success", "intent": "book"},
+        },
         {"role": "assistant", "text": "Sure. What's your full name?"},
+        {"role": "user", "text": "Ana Torres."},
+        {"role": "function_call", "function": "check_availability", "args": {}, "result": {"slots": []}},
     ]
+
+
+def test_a_function_still_running_when_the_call_ends_has_no_result():
+    [call] = [t for t in transcript(MESSAGES[4:6]) if t["role"] == "function_call"]
+    assert call["result"] is None
 
 
 def test_record_of_a_version_holds_its_number_not_the_graph(store, tools):
@@ -107,7 +154,7 @@ def test_record_of_a_version_holds_its_number_not_the_graph(store, tools):
     assert call["tool"] == "book_slot"
     assert call["args"] == {"slot": "2026-12-29T10:00", "full_name": "Ana Torres"}
     assert call["result"]["status"] == "booked"
-    assert len(record["transcript"]) == 3
+    assert len(record["transcript"]) == 6
     assert record["started_at"] <= record["ended_at"]
     assert record["ended_by"] == "agent"
 

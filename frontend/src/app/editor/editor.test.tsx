@@ -148,4 +148,27 @@ describe('editor', () => {
     expect(selection).toEqual({ kind: 'node', id: nodeIds[3] });
     expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('');
   });
+
+  it('selects an edge with no function from its issue, not its node', async () => {
+    const nameless = structuredClone(detail);
+    const collect = nodesOf(nameless.graph)[1];
+    delete edgesOf(collect)[0].function;
+    const issue: IssueModel = {
+      severity: 'error',
+      message: "'edge 1' in 'collect_details' has no 'function'.",
+      node: 'collect_details',
+      function: '',
+    };
+    server.use(
+      http.get(`${api}/agents/scheduler`, () =>
+        HttpResponse.json({ ...nameless, issues: [issue] }),
+      ),
+    );
+    renderApp('/agents/scheduler');
+
+    await userEvent.click(await screen.findByText(issue.message));
+    const { selection, nodeIds } = useEditorStore.getState();
+    expect(selection).toEqual({ kind: 'edge', source: nodeIds[1], function: '' });
+    expect(await screen.findByRole('textbox', { name: 'Function' })).toHaveValue('');
+  });
 });

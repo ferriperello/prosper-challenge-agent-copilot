@@ -179,6 +179,20 @@ describe('edges', () => {
     store().deleteEdge(idOf('greeting'), 'choose_intent');
     expect(edgesOf(node('greeting'))).toHaveLength(0);
   });
+
+  it('names an edge with no function by an empty function', () => {
+    const graph = structuredClone(scheduler) as Graph;
+    delete edgesOf(nodesOf(graph)[0])[0].function;
+    load(graph);
+    const source = idOf('greeting');
+
+    store().updateEdge(source, '', { function: 'choose_intent' });
+    expect(edgesOf(node('greeting'))[0].function).toBe('choose_intent');
+
+    store().updateEdge(source, 'choose_intent', { function: undefined });
+    store().deleteEdge(source, '');
+    expect(edgesOf(node('greeting'))).toHaveLength(0);
+  });
 });
 
 describe('node fields', () => {

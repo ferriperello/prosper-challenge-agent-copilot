@@ -63,6 +63,14 @@ def test_node_with_blank_name_keeps_its_name(agent):
     assert validate(agent, TOOLS.keys()) == [Issue("error", "Node 2 has no 'name'.", "  ")]
 
 
+def test_edge_without_function(agent):
+    # The issue names the edge's function as "", as the editor names such an edge.
+    del node(agent, "greeting")["edges"][0]["function"]
+    assert validate(agent, TOOLS.keys()) == [
+        Issue("error", "'edge 1' in 'greeting' has no 'function'.", "greeting", "")
+    ]
+
+
 def test_edge_without_target(agent):
     # An empty target is how the editor stores an edge whose target isn't chosen yet.
     node(agent, "greeting")["edges"][0]["target"] = ""

@@ -30,6 +30,11 @@ SEED_SCENARIOS = BACKEND / "seed" / "agents" / "scheduler" / "scenarios"
 
 # A booking call that never reached `confirm`: the shape the example agent often leaves.
 BOOKED_IN_OFFER_TIMES = {
+    "agent_id": "scheduler",
+    "target": "draft",
+    "graph": EXAMPLE,
+    "started_at": "2026-12-28T10:00:00+00:00",
+    "ended_at": "2026-12-28T10:00:12+00:00",
     "nodes": ["greeting", "collect_details", "offer_times"],
     "tool_calls": [
         {"tool": "check_availability", "args": {}, "result": {"slots": []}},
@@ -39,6 +44,13 @@ BOOKED_IN_OFFER_TIMES = {
     "transcript": [
         {"role": "assistant", "text": "Hello, I'm the clinic's scheduling assistant."},
         {"role": "user", "text": "I'd like to book a check-up."},
+        {"role": "function_call", "function": "check_availability", "args": {}, "result": {"slots": []}},
+        {
+            "role": "function_call",
+            "function": "book_slot",
+            "args": {"slot": "2026-12-29T09:00", "full_name": "Ana Torres"},
+            "result": {"status": "booked"},
+        },
         {"role": "assistant", "text": "You're all set for Tuesday, December 29 at 9 AM."},
     ],
 }
@@ -66,6 +78,22 @@ def test_a_booking_must_fall_on_a_slot():
         CalendarSetup(bookings=[{"weekday": "thursday", "hour": 12, "full_name": "David Kim"}])
     with pytest.raises(ValidationError):
         CalendarSetup(bookings=[{"weekday": "saturday", "hour": 10, "full_name": "David Kim"}])
+
+
+@pytest.mark.parametrize(
+    ("expectation", "description"),
+    [
+        (Expectation(check="ends_in", node="confirm"), "ends in confirm"),
+        (Expectation(check="tool", tool="book_slot", status="booked"), "book_slot returns booked"),
+        (Expectation(check="tool", tool="book_slot", status="never_called"), "never calls book_slot"),
+        (Expectation(check="ended_by", value="agent"), "the call is ended by the agent"),
+        (Expectation(rule="Reads the booking back."), "Reads the booking back."),
+    ],
+)
+def test_an_expectation_describes_itself(expectation, description):
+    assert expectation.description == description
+    # It goes out with the model, and a stored copy with it still loads.
+    assert Expectation.model_validate(expectation.model_dump()).description == description
 
 
 def test_a_check_needs_its_fields():
@@ -151,7 +179,7 @@ def test_the_judge_reads_the_call_and_maps_verdicts_to_rules():
     prompt = kwargs["messages"][1]["content"]
     assert "1. Reads the booking back." in prompt
     assert "Caller: I'd like to book a check-up." in prompt
-    assert "Tool book_slot(" in prompt
+    assert "(Agent calls book_slot(" in prompt
 
 
 def test_a_rule_the_judge_skipped_fails():

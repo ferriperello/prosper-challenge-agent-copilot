@@ -44,7 +44,7 @@ An agent is a JSON document describing a conversation as a graph. Each **node** 
 
 ## Validation
 
-`validate(data, tool_names)` in `backend/agent_builder/validation.py` takes an agent as a raw dict, and the names of the tools that exist, and returns every issue it finds, without raising. Each issue has a severity, a message, and the node and edge function it concerns, when it concerns one. A node without a usable name is named by its name as stored, or `""` when it has none, so the editor can still find its card; `node` is null only for an issue about the whole agent. `has_errors(issues)` says whether any issue is an error.
+`validate(data, tool_names)` in `backend/agent_builder/validation.py` takes an agent as a raw dict, and the names of the tools that exist, and returns every issue it finds, without raising. Each issue has a severity, a message, and the node and edge function it concerns, when it concerns one. A node without a usable name is named by its name as stored, or `""` when it has none, so the editor can still find its card; `node` is null only for an issue about the whole agent. Likewise an edge without a function is named by its function as stored, or `""` when it has none. `has_errors(issues)` says whether any issue is an error.
 
 It runs in two stages:
 1. **Shape:** the fields and container types that `AgentConfig.from_dict` needs. A required string field counts as missing when it's absent, not a string, or empty.

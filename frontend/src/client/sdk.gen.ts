@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAgentData, CreateAgentErrors, CreateAgentResponses, GetAgentData, GetAgentErrors, GetAgentResponses, ListAgentsData, ListAgentsResponses, ListToolsData, ListToolsResponses, SaveDraftData, SaveDraftErrors, SaveDraftResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, ValidateGraphData, ValidateGraphErrors, ValidateGraphResponses } from './types.gen';
+import type { CreateAgentData, CreateAgentErrors, CreateAgentResponses, DeleteScenarioData, DeleteScenarioErrors, DeleteScenarioResponses, GetAgentData, GetAgentErrors, GetAgentResponses, GetRunData, GetRunErrors, GetRunResponses, ListAgentsData, ListAgentsResponses, ListScenariosData, ListScenariosErrors, ListScenariosResponses, ListToolsData, ListToolsResponses, SaveDraftData, SaveDraftErrors, SaveDraftResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, StartRunData, StartRunErrors, StartRunResponses, ValidateGraphData, ValidateGraphErrors, ValidateGraphResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -79,3 +79,36 @@ export const validateGraph = <ThrowOnError extends boolean = false>(options: Opt
  * List Tools
  */
 export const listTools = <ThrowOnError extends boolean = false>(options?: Options<ListToolsData, ThrowOnError>): RequestResult<ListToolsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListToolsResponses, unknown, ThrowOnError>({ url: '/tools', ...options });
+
+/**
+ * List Scenarios
+ *
+ * Each scenario, with the result of the latest run that tested it.
+ */
+export const listScenarios = <ThrowOnError extends boolean = false>(options: Options<ListScenariosData, ThrowOnError>): RequestResult<ListScenariosResponses, ListScenariosErrors, ThrowOnError> => (options.client ?? client).get<ListScenariosResponses, ListScenariosErrors, ThrowOnError>({ url: '/agents/{agent_id}/scenarios', ...options });
+
+/**
+ * Delete Scenario
+ */
+export const deleteScenario = <ThrowOnError extends boolean = false>(options: Options<DeleteScenarioData, ThrowOnError>): RequestResult<DeleteScenarioResponses, DeleteScenarioErrors, ThrowOnError> => (options.client ?? client).delete<DeleteScenarioResponses, DeleteScenarioErrors, ThrowOnError>({ url: '/agents/{agent_id}/scenarios/{scenario_id}', ...options });
+
+/**
+ * Start Run
+ *
+ * Start running scenarios against the draft: all of them, or the ones named.
+ *
+ * Refused with the issues when the draft has errors, since no call could run.
+ */
+export const startRun = <ThrowOnError extends boolean = false>(options: Options<StartRunData, ThrowOnError>): RequestResult<StartRunResponses, StartRunErrors, ThrowOnError> => (options.client ?? client).post<StartRunResponses, StartRunErrors, ThrowOnError>({
+    url: '/agents/{agent_id}/runs',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Run
+ */
+export const getRun = <ThrowOnError extends boolean = false>(options: Options<GetRunData, ThrowOnError>): RequestResult<GetRunResponses, GetRunErrors, ThrowOnError> => (options.client ?? client).get<GetRunResponses, GetRunErrors, ThrowOnError>({ url: '/agents/{agent_id}/runs/{run_id}', ...options });

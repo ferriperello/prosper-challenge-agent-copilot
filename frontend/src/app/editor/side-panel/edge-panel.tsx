@@ -10,7 +10,7 @@ import {
   Typography,
 } from '@mui/material';
 import { uniqueName, useEditorStore } from '../editor.store';
-import { edgesOf, type NodeId, nodesOf } from '../editor.types';
+import { edgesOf, functionOf, type NodeId, nodesOf } from '../editor.types';
 import { CommitField } from './commit-field';
 import {
   addField,
@@ -27,7 +27,7 @@ const TYPES = ['string', 'number', 'integer', 'boolean'];
 // name, type, description, allowed values, required.
 export function EdgePanel({ source, function: fn }: { source: NodeId; function: string }) {
   const edge = useEditorStore((s) =>
-    edgesOf(nodesOf(s.graph)[s.nodeIds.indexOf(source)] ?? {}).find((e) => e.function === fn),
+    edgesOf(nodesOf(s.graph)[s.nodeIds.indexOf(source)] ?? {}).find((e) => functionOf(e) === fn),
   );
   // A joined string, so the selector returns an equal value until a name really changes.
   const names = useEditorStore((s) =>

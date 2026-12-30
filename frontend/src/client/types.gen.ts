@@ -75,6 +75,96 @@ export type AgentSummary = {
 };
 
 /**
+ * Booking
+ *
+ * An appointment the calendar holds before the call, such as the caller's own.
+ */
+export type Booking = {
+    /**
+     * Weekday
+     */
+    weekday: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday';
+    /**
+     * Hour
+     */
+    hour: number;
+    /**
+     * Full Name
+     */
+    full_name: string;
+};
+
+/**
+ * CalendarSetup
+ *
+ * The state of a run's own calendar. Every run gets a fresh one.
+ */
+export type CalendarSetup = {
+    /**
+     * Free Slots
+     */
+    free_slots?: number | null;
+    /**
+     * Taken During Call
+     */
+    taken_during_call?: number;
+    /**
+     * Bookings
+     */
+    bookings?: Array<Booking>;
+};
+
+/**
+ * CallRecord
+ *
+ * What happened in one call, voice or text.
+ */
+export type CallRecord = {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Target
+     */
+    target: 'draft' | 'latest';
+    /**
+     * Version
+     */
+    version?: number | null;
+    /**
+     * Graph
+     */
+    graph?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Ended At
+     */
+    ended_at: string;
+    /**
+     * Ended By
+     */
+    ended_by: 'agent' | 'caller' | 'turn_limit';
+    /**
+     * Nodes
+     */
+    nodes: Array<string>;
+    /**
+     * Tool Calls
+     */
+    tool_calls: Array<ToolCall>;
+    /**
+     * Transcript
+     */
+    transcript: Array<TextTurn | FunctionCallTurn>;
+};
+
+/**
  * CreateAgentRequest
  */
 export type CreateAgentRequest = {
@@ -129,6 +219,79 @@ export type EdgeModel = {
 };
 
 /**
+ * Expectation
+ *
+ * One thing the call must do: a check on the record, or a rule for the judge.
+ *
+ * A check is one of:
+ * {"check": "ends_in", "node": "confirm"}          the last node visited
+ * {"check": "visits", "node": "offer_times"}       visited at some point
+ * {"check": "never_visits", "node": "transfer"}    never visited
+ * {"check": "tool", "tool": "book_slot", "status": "booked"}
+ * the tool's last result had that status; "never_called" means it wasn't called
+ * {"check": "ended_by", "value": "agent"}          "agent", "caller" or "turn_limit"
+ * A rule is {"rule": "Reads the booking back with the caller's name and time"}.
+ */
+export type Expectation = {
+    /**
+     * Check
+     */
+    check?: 'ends_in' | 'visits' | 'never_visits' | 'tool' | 'ended_by' | null;
+    /**
+     * Node
+     */
+    node?: string | null;
+    /**
+     * Tool
+     */
+    tool?: string | null;
+    /**
+     * Status
+     */
+    status?: string | null;
+    /**
+     * Value
+     */
+    value?: 'agent' | 'caller' | 'turn_limit' | null;
+    /**
+     * Rule
+     */
+    rule?: string | null;
+    /**
+     * Description
+     *
+     * The expectation in words, for the run view.
+     */
+    readonly description: string;
+};
+
+/**
+ * FunctionCallTurn
+ *
+ * A function the agent called, a tool or a move to another node, in its place in the call.
+ */
+export type FunctionCallTurn = {
+    /**
+     * Role
+     */
+    role: 'function_call';
+    /**
+     * Function
+     */
+    function: string;
+    /**
+     * Args
+     */
+    args?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Result
+     */
+    result?: unknown;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -168,6 +331,26 @@ export type IssuesResponse = {
      * Issues
      */
     issues: Array<IssueModel>;
+};
+
+/**
+ * LastResult
+ *
+ * How a scenario did in the latest run that tested it.
+ */
+export type LastResult = {
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Passed
+     */
+    passed: boolean;
+    /**
+     * Outcomes
+     */
+    outcomes: Array<string>;
 };
 
 /**
@@ -216,6 +399,28 @@ export type NodeModel = {
 };
 
 /**
+ * Persona
+ *
+ * Who the simulated caller is.
+ */
+export type Persona = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Facts
+     */
+    facts?: {
+        [key: string]: string;
+    };
+    /**
+     * Behaviour
+     */
+    behaviour?: string;
+};
+
+/**
  * Position
  */
 export type Position = {
@@ -227,6 +432,196 @@ export type Position = {
      * Y
      */
     y: number;
+};
+
+/**
+ * RunRequest
+ *
+ * Which scenarios to run; all of them when `scenario_ids` is left out.
+ */
+export type RunRequest = {
+    /**
+     * Scenario Ids
+     */
+    scenario_ids?: Array<string> | null;
+};
+
+/**
+ * RunResult
+ *
+ * One text call of a scenario.
+ */
+export type RunResult = {
+    /**
+     * Outcome
+     */
+    outcome: 'passed' | 'failed' | 'error';
+    /**
+     * Verdicts
+     */
+    verdicts?: Array<Verdict>;
+    record?: CallRecord | null;
+    /**
+     * Error
+     */
+    error?: string | null;
+};
+
+/**
+ * Scenario
+ */
+export type Scenario = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    persona: Persona;
+    /**
+     * Goal
+     */
+    goal: string;
+    calendar?: CalendarSetup;
+    /**
+     * Expectations
+     */
+    expectations: Array<Expectation>;
+};
+
+/**
+ * ScenarioItem
+ */
+export type ScenarioItem = {
+    scenario: Scenario;
+    last_result?: LastResult | null;
+};
+
+/**
+ * ScenarioProgress
+ */
+export type ScenarioProgress = {
+    /**
+     * Scenario Id
+     */
+    scenario_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Done
+     */
+    done: number;
+    /**
+     * Of
+     */
+    of: number;
+};
+
+/**
+ * ScenarioResult
+ *
+ * The runs of one scenario. It passes only when every run passed.
+ */
+export type ScenarioResult = {
+    scenario: Scenario;
+    /**
+     * Runs
+     */
+    runs: Array<RunResult>;
+    /**
+     * Passed
+     */
+    readonly passed: boolean;
+};
+
+/**
+ * ScenarioRun
+ *
+ * One run of some scenarios against a copy of the draft.
+ */
+export type ScenarioRun = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Target
+     */
+    target: 'draft';
+    /**
+     * Graph
+     */
+    graph: {
+        [key: string]: unknown;
+    };
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Ended At
+     */
+    ended_at?: string | null;
+    /**
+     * Status
+     */
+    status: 'running' | 'done' | 'error';
+    /**
+     * Progress
+     */
+    progress: Array<ScenarioProgress>;
+    /**
+     * Results
+     */
+    results?: Array<ScenarioResult>;
+    /**
+     * Error
+     */
+    error?: string | null;
+};
+
+/**
+ * TextTurn
+ *
+ * Something the caller ("user") or the agent ("assistant") said.
+ */
+export type TextTurn = {
+    /**
+     * Role
+     */
+    role: 'user' | 'assistant';
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * ToolCall
+ *
+ * A tool the agent ran; the checks read these.
+ */
+export type ToolCall = {
+    /**
+     * Tool
+     */
+    tool: string;
+    /**
+     * Args
+     */
+    args: {
+        [key: string]: unknown;
+    };
+    /**
+     * Result
+     */
+    result: {
+        [key: string]: unknown;
+    };
 };
 
 /**
@@ -289,6 +684,27 @@ export type ValidationError = {
 };
 
 /**
+ * Verdict
+ *
+ * Whether one expectation held in one run, and why.
+ */
+export type Verdict = {
+    expectation: Expectation;
+    /**
+     * Passed
+     */
+    passed: boolean;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Quote
+     */
+    quote?: string | null;
+};
+
+/**
  * VersionSaved
  */
 export type VersionSaved = {
@@ -296,6 +712,180 @@ export type VersionSaved = {
      * Version
      */
     version: number;
+};
+
+/**
+ * Expectation
+ *
+ * One thing the call must do: a check on the record, or a rule for the judge.
+ *
+ * A check is one of:
+ * {"check": "ends_in", "node": "confirm"}          the last node visited
+ * {"check": "visits", "node": "offer_times"}       visited at some point
+ * {"check": "never_visits", "node": "transfer"}    never visited
+ * {"check": "tool", "tool": "book_slot", "status": "booked"}
+ * the tool's last result had that status; "never_called" means it wasn't called
+ * {"check": "ended_by", "value": "agent"}          "agent", "caller" or "turn_limit"
+ * A rule is {"rule": "Reads the booking back with the caller's name and time"}.
+ */
+export type ExpectationWritable = {
+    /**
+     * Check
+     */
+    check?: 'ends_in' | 'visits' | 'never_visits' | 'tool' | 'ended_by' | null;
+    /**
+     * Node
+     */
+    node?: string | null;
+    /**
+     * Tool
+     */
+    tool?: string | null;
+    /**
+     * Status
+     */
+    status?: string | null;
+    /**
+     * Value
+     */
+    value?: 'agent' | 'caller' | 'turn_limit' | null;
+    /**
+     * Rule
+     */
+    rule?: string | null;
+};
+
+/**
+ * RunResult
+ *
+ * One text call of a scenario.
+ */
+export type RunResultWritable = {
+    /**
+     * Outcome
+     */
+    outcome: 'passed' | 'failed' | 'error';
+    /**
+     * Verdicts
+     */
+    verdicts?: Array<VerdictWritable>;
+    record?: CallRecord | null;
+    /**
+     * Error
+     */
+    error?: string | null;
+};
+
+/**
+ * Scenario
+ */
+export type ScenarioWritable = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    persona: Persona;
+    /**
+     * Goal
+     */
+    goal: string;
+    calendar?: CalendarSetup;
+    /**
+     * Expectations
+     */
+    expectations: Array<ExpectationWritable>;
+};
+
+/**
+ * ScenarioItem
+ */
+export type ScenarioItemWritable = {
+    scenario: ScenarioWritable;
+    last_result?: LastResult | null;
+};
+
+/**
+ * ScenarioResult
+ *
+ * The runs of one scenario. It passes only when every run passed.
+ */
+export type ScenarioResultWritable = {
+    scenario: ScenarioWritable;
+    /**
+     * Runs
+     */
+    runs: Array<RunResultWritable>;
+};
+
+/**
+ * ScenarioRun
+ *
+ * One run of some scenarios against a copy of the draft.
+ */
+export type ScenarioRunWritable = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Target
+     */
+    target: 'draft';
+    /**
+     * Graph
+     */
+    graph: {
+        [key: string]: unknown;
+    };
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Ended At
+     */
+    ended_at?: string | null;
+    /**
+     * Status
+     */
+    status: 'running' | 'done' | 'error';
+    /**
+     * Progress
+     */
+    progress: Array<ScenarioProgress>;
+    /**
+     * Results
+     */
+    results?: Array<ScenarioResultWritable>;
+    /**
+     * Error
+     */
+    error?: string | null;
+};
+
+/**
+ * Verdict
+ *
+ * Whether one expectation held in one run, and why.
+ */
+export type VerdictWritable = {
+    expectation: ExpectationWritable;
+    /**
+     * Passed
+     */
+    passed: boolean;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Quote
+     */
+    quote?: string | null;
 };
 
 export type ListAgentsData = {
@@ -473,3 +1063,133 @@ export type ListToolsResponses = {
 };
 
 export type ListToolsResponse = ListToolsResponses[keyof ListToolsResponses];
+
+export type ListScenariosData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/scenarios';
+};
+
+export type ListScenariosErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListScenariosError = ListScenariosErrors[keyof ListScenariosErrors];
+
+export type ListScenariosResponses = {
+    /**
+     * Response List Scenarios
+     *
+     * Successful Response
+     */
+    200: Array<ScenarioItem>;
+};
+
+export type ListScenariosResponse = ListScenariosResponses[keyof ListScenariosResponses];
+
+export type DeleteScenarioData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+        /**
+         * Scenario Id
+         */
+        scenario_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/scenarios/{scenario_id}';
+};
+
+export type DeleteScenarioErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteScenarioError = DeleteScenarioErrors[keyof DeleteScenarioErrors];
+
+export type DeleteScenarioResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteScenarioResponse = DeleteScenarioResponses[keyof DeleteScenarioResponses];
+
+export type StartRunData = {
+    body: RunRequest;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/runs';
+};
+
+export type StartRunErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: IssuesResponse;
+};
+
+export type StartRunError = StartRunErrors[keyof StartRunErrors];
+
+export type StartRunResponses = {
+    /**
+     * Successful Response
+     */
+    202: ScenarioRun;
+};
+
+export type StartRunResponse = StartRunResponses[keyof StartRunResponses];
+
+export type GetRunData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/runs/{run_id}';
+};
+
+export type GetRunErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRunError = GetRunErrors[keyof GetRunErrors];
+
+export type GetRunResponses = {
+    /**
+     * Successful Response
+     */
+    200: ScenarioRun;
+};
+
+export type GetRunResponse = GetRunResponses[keyof GetRunResponses];

@@ -8,11 +8,14 @@ import {
   Canvas,
   DraftSync,
   draftApi,
-  IssuesPanel,
+  IssuesList,
+  IssuesSummary,
   SaveBar,
   SidePanel,
+  Strip,
   useEditorStore,
 } from 'app/editor';
+import { ScenarioResultPanel, ScenariosPanel } from 'app/scenarios';
 import { getAgentOptions, getAgentQueryKey } from 'client/@tanstack/react-query.gen';
 import { useEffect, useState } from 'react';
 
@@ -61,6 +64,8 @@ function Editor({
   const [calling, setCalling] = useState(false);
   // While a call runs, the canvas shows exactly what runs.
   const [callRunning, setCallRunning] = useState(false);
+  // The scenario result open in the right column, from one run.
+  const [openResult, setOpenResult] = useState<{ runId: string; scenarioId: string } | null>(null);
 
   const refreshAgent = () =>
     queryClient.invalidateQueries({ queryKey: getAgentQueryKey({ path: { agent_id: agentId } }) });
@@ -100,7 +105,25 @@ function Editor({
           <Box sx={{ flex: 1, minHeight: 0 }}>
             <Canvas key={agentId} readOnly={callRunning} />
           </Box>
-          <IssuesPanel />
+          <Strip
+            tabs={[
+              { id: 'issues', label: <IssuesSummary />, content: <IssuesList /> },
+              {
+                id: 'scenarios',
+                label: 'Scenarios',
+                content: (
+                  <ScenariosPanel
+                    agentId={agentId}
+                    sync={sync}
+                    onOpen={(runId, scenarioId) => {
+                      // A test call keeps the right column until it's closed.
+                      if (!calling) setOpenResult({ runId, scenarioId });
+                    }}
+                  />
+                ),
+              },
+            ]}
+          />
         </Box>
         <Box
           sx={{ width: 380, borderLeft: 1, borderColor: 'divider', bgcolor: 'background.paper' }}
@@ -112,6 +135,15 @@ function Editor({
               hasVersions={hasVersions}
               onClose={() => setCalling(false)}
               onRunningChange={setCallRunning}
+            />
+          ) : openResult ? (
+            <ScenarioResultPanel
+              // A new result starts on its first call.
+              key={`${openResult.runId}|${openResult.scenarioId}`}
+              agentId={agentId}
+              runId={openResult.runId}
+              scenarioId={openResult.scenarioId}
+              onClose={() => setOpenResult(null)}
             />
           ) : (
             <SidePanel />

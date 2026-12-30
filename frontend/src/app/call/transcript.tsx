@@ -52,49 +52,77 @@ function Line({ message }: { message: ConversationMessage }) {
   const call = message.functionCall;
   if (message.role === 'function_call' && call) {
     return (
-      <Box
-        sx={{
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: 1,
-          px: 1.5,
-          py: 1,
-          bgcolor: 'grey.50',
-        }}
-      >
-        <Typography variant="caption" sx={{ fontFamily: 'monospace', fontWeight: 600 }}>
-          {call.function_name ?? 'function'}
-          {call.status !== 'completed' && ' …'}
-        </Typography>
-        {call.args && Object.keys(call.args).length > 0 && (
-          <Typography variant="caption" component="div" sx={{ fontFamily: 'monospace' }}>
-            {json(call.args)}
-          </Typography>
-        )}
-        {call.result !== undefined && (
-          <Typography
-            variant="caption"
-            component="div"
-            color="text.secondary"
-            sx={{ fontFamily: 'monospace' }}
-          >
-            → {json(call.result)}
-          </Typography>
-        )}
-      </Box>
+      <FunctionCallLine
+        name={call.function_name ?? 'function'}
+        args={call.args}
+        result={call.result}
+        pending={call.status !== 'completed'}
+      />
     );
   }
   if (message.role !== 'user' && message.role !== 'assistant') return null;
   return (
+    <SpeechLine speaker={message.role === 'user' ? 'You' : 'Agent'}>
+      {message.parts.map((part) => (
+        <span key={part.createdAt}>{partText(part)} </span>
+      ))}
+    </SpeechLine>
+  );
+}
+
+// One turn of speech: who spoke, then what they said.
+export function SpeechLine({ speaker, children }: { speaker: string; children: ReactNode }) {
+  return (
     <Box>
       <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
-        {message.role === 'user' ? 'You' : 'Agent'}
+        {speaker}
       </Typography>
-      <Typography variant="body2">
-        {message.parts.map((part) => (
-          <span key={part.createdAt}>{partText(part)} </span>
-        ))}
+      <Typography variant="body2">{children}</Typography>
+    </Box>
+  );
+}
+
+type FunctionCallLineProps = {
+  name: string;
+  args?: Record<string, unknown> | null;
+  result?: unknown;
+  // Still waiting for its result.
+  pending?: boolean;
+};
+
+// A function the agent called, a tool or a move to another node: its name, its
+// arguments, and its result once it has one.
+export function FunctionCallLine({ name, args, result, pending = false }: FunctionCallLineProps) {
+  return (
+    <Box
+      sx={{
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 1,
+        px: 1.5,
+        py: 1,
+        bgcolor: 'grey.50',
+      }}
+    >
+      <Typography variant="caption" sx={{ fontFamily: 'monospace', fontWeight: 600 }}>
+        {name}
+        {pending && ' …'}
       </Typography>
+      {args && Object.keys(args).length > 0 && (
+        <Typography variant="caption" component="div" sx={{ fontFamily: 'monospace' }}>
+          {json(args)}
+        </Typography>
+      )}
+      {result !== undefined && result !== null && (
+        <Typography
+          variant="caption"
+          component="div"
+          color="text.secondary"
+          sx={{ fontFamily: 'monospace' }}
+        >
+          → {json(result)}
+        </Typography>
+      )}
     </Box>
   );
 }

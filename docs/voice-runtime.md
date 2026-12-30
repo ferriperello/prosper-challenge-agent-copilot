@@ -79,12 +79,15 @@ When a voice call ends, `bot.py` writes one record with `CallLog` ([storage.md](
 | `ended_by` | `"agent"` (an end node finished it), `"caller"` (the caller hung up) or `"turn_limit"` (a text call that never ended by itself). A voice call is `"agent"` when it stopped in an end node. Records written before this field have no `ended_by`. |
 | `nodes` | the node names visited, in order, starting with the initial node |
 | `tool_calls` | `[{tool, args, result}]`, in order |
-| `transcript` | `[{role, text}]`, with `role` being `"user"` or `"assistant"` |
+| `transcript` | the call in order: `{role, text}` for speech, with `role` being `"user"` or `"assistant"`, and `{role: "function_call", function, args, result}` for each function the agent called, a tool or a move to another node. `result` is `null` when the call ended before the function answered. |
 
 - **Tools are recorded by wrapping them.** `CallRecorder.wrap_tools` copies each tool with a `run` that notes the arguments and the result. The copies call the same functions, so they still share one calendar.
 - **A text call's record has the same shape**, so everything that reads calls reads both.
-- **The transcript holds only spoken text.** It comes from the `LLMContext` messages at the end of the call. Node prompts, function calls and their results are left out, since `nodes` and `tool_calls` cover them. The bot's turns are what was spoken, cut short when the caller interrupted.
-- **Fields are only added, never changed,** so old records stay readable.
+- **The transcript holds speech and function calls, in order.** It comes from the `LLMContext` messages at the end of the call; node prompts are left out. The bot's turns are what was spoken, cut short when the caller interrupted. The order is what makes it useful: it shows when the agent said "booked" against when `book_slot` answered.
+- ***Pipecat runs functions as async tasks.*** The `tool` message after a function call only says `{"type": "async_tool", "status": "running"}`; the result comes later as a `developer` message, `{"type": "async_tool", "status": "finished", "tool_call_id", "result"}`, with `result` a JSON string. `transcript()` matches results to calls by `tool_call_id`, and also takes a plain `tool` message's content as the result.
+- **`tool_calls` stays**: the scenario checks read it, and it lists tools only, without node moves.
+- **`CallRecord` in `backend/runtime/record.py`** describes a record as pydantic models, so a route can return one and the generated client types it. The recorder still writes plain dicts.
+- **Fields are only added, never changed,** so old records stay readable. Records written before function calls joined the transcript hold only speech there.
 
 ## Pipecat Flows functions
 

@@ -25,7 +25,8 @@ How the editor in `frontend/src/app/editor/` holds the agent you're editing, and
 ### Issues and marks
 
 - **An unnamed node's issues name it `""`,** so the strip can select it and a mark lands on its card.
-- **`issues` is always the full list,** from the agent's load, each draft save, each validation and a refused Save. The strip under the canvas shows it, errors first. Clicking an issue selects its edge, its node, or nothing for an issue about the agent.
+- **An edge with no function is named `""`** everywhere an edge is matched by its function: selections, marks, issues, edits and deletes all go through `functionOf(edge)` (`edge.function ?? ''`). Compare with it, never with `edge.function` directly, or a function-less edge can't be selected, marked or deleted.
+- **`issues` is always the full list,** from the agent's load, each draft save, each validation and a refused Save. The strip's Issues tab shows it, errors first, and its tab label is the counts. Clicking an issue selects its edge, its node, or nothing for an issue about the agent.
 - **`marks` are the errors of a refused Save,** set by `markIssues`. Warnings never mark, and never block a save.
 - **A mark clears as soon as its issue stops being reported.** `setIssues` keeps only the marks still in the new list, matched on node, function and message. With live validation, a fix clears its mark about a second later.
 - **Where a mark lands:** an issue with a function marks that edge when the node has an edge with that function. Otherwise, as for a tool or an issue about the node itself, it marks the node's card. A duplicated name marks every card with that name.
@@ -79,6 +80,16 @@ They aren't nodes of the agent. Start is drawn from `initial_node`, and one shar
 - **`Canvas readOnly`** turns off dragging, connecting, deleting and "Add node" while a call runs. Panning, zooming and selecting still work. The page sets it from the call panel's `onRunningChange`.
 - **The call panel takes the side panel's place** while it's open ([voice-runtime.md](voice-runtime.md), "The editor's call panel").
 
+## The strip and scenarios
+
+The strip under the canvas (`Strip`, in `app/editor/strip.tsx`) is tabs over a short panel that folds away. The page passes the tabs: **Issues** (`IssuesSummary` as the label, `IssuesList` as the content) and **Scenarios** (`ScenariosPanel` from `app/scenarios/`).
+
+- **A tab is mounted the first time it's opened, and kept.** A tab never opened fetches nothing, so the editor's own tests need no scenario handlers; leaving the Scenarios tab doesn't stop a run from polling.
+- **A run tests the draft the backend holds**, so starting one calls `sync.readyForCall()` first, as a test call does: pending edits are sent, and a draft with errors marks them and doesn't run.
+- **The run's progress is polled**: `useRunQuery` fetches `GET /agents/{id}/runs/{run id}` every 2 s (`RUN_POLL_MS`) while `status` is `running`, and never again once it ends, since a finished run doesn't change. The run the start answered with is put in the cache, so progress shows at once. When the run ends, the scenario list is fetched again for its last results.
+- **A scenario's score opens its result in the right column** (`ScenarioResultPanel`), in place of the side panel: a tab per call, the expectations with failures first (each with its `description`, reason and quote), then the transcript. It reuses the call panel's `SpeechLine` and `FunctionCallLine`. A test call keeps the right column; scores don't open while it's there.
+- **Deleting asks first**, since the scenario's file has no undo.
+
 ## Colour scheme
 
 React Flow 13's stylesheet declares `color-scheme: light dark` and picks its canvas colours with `light-dark()`, so the canvas would follow the OS mode. The canvas sets `colorScheme: 'dark'`, so it's always dark under the white cards, with light edges (`EDGE_COLOR`) and a light End marker. React Flow 13 has no `colorMode` prop.
@@ -93,6 +104,7 @@ Fields write to the store as you type. The node name, edge function name, field 
 - `graph-to-flow.test.ts` covers the mapping.
 - `draft-sync.test.ts` covers autosave, flush, validation and Save, with fake timers and a mocked `DraftApi`.
 - `editor.test.tsx` renders the editor route with MSW. It needs handlers for the draft and validate routes, because the editor calls them on its own.
+- `app/scenarios/scenarios.test.tsx` covers the Scenarios tab and the result panel, with the handlers in `scenarios.mock.ts`: a started run answers `running`, and the first poll, 2 s later, answers `done`. Tests that wait for scores use a longer timeout.
 
 The test setup unmounts before it resets the MSW handlers: a closing editor sends its pending draft to the test's handlers.
 
