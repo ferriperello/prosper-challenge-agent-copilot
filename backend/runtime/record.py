@@ -42,6 +42,10 @@ class ToolCall(BaseModel):
 class CallRecord(BaseModel):
     """What happened in one call, voice or text."""
 
+    # The id it's stored under; a record not stored yet, such as a scenario run's, has none.
+    id: Optional[str] = None
+    # "generated" for the mocked production calls made by scripts/generate_calls.py.
+    source: Optional[str] = None
     agent_id: str
     target: Literal["draft", "latest"]
     # The version a "latest" call ran, or a copy of the graph a "draft" call ran.
@@ -49,7 +53,8 @@ class CallRecord(BaseModel):
     graph: Optional[dict[str, Any]] = None
     started_at: str
     ended_at: str
-    ended_by: Literal["agent", "caller", "turn_limit"]
+    # None in records written before calls said how they ended.
+    ended_by: Optional[Literal["agent", "caller", "turn_limit"]] = None
     nodes: list[str]
     tool_calls: list[ToolCall]
     transcript: list[TranscriptEntry]

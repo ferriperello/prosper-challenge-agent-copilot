@@ -1,0 +1,305 @@
+{
+  "id": "2026-12-29T15-03-56-000000-4eaf",
+  "source": "generated",
+  "agent_id": "scheduler",
+  "target": "latest",
+  "version": 1,
+  "started_at": "2026-12-29T15:03:56+00:00",
+  "ended_at": "2026-12-29T15:04:16+00:00",
+  "ended_by": "caller",
+  "nodes": [
+    "greeting",
+    "collect_details",
+    "offer_times"
+  ],
+  "tool_calls": [
+    {
+      "tool": "check_availability",
+      "args": {},
+      "result": {
+        "slots": [
+          {
+            "id": "2026-12-31T11:00",
+            "label": "Thursday, December 31 at 11 AM"
+          },
+          {
+            "id": "2026-12-31T15:00",
+            "label": "Thursday, December 31 at 3 PM"
+          },
+          {
+            "id": "2026-12-31T16:00",
+            "label": "Thursday, December 31 at 4 PM"
+          },
+          {
+            "id": "2027-01-01T10:00",
+            "label": "Friday, January 1 at 10 AM"
+          },
+          {
+            "id": "2027-01-01T11:00",
+            "label": "Friday, January 1 at 11 AM"
+          },
+          {
+            "id": "2027-01-01T14:00",
+            "label": "Friday, January 1 at 2 PM"
+          },
+          {
+            "id": "2027-01-01T15:00",
+            "label": "Friday, January 1 at 3 PM"
+          },
+          {
+            "id": "2027-01-01T16:00",
+            "label": "Friday, January 1 at 4 PM"
+          },
+          {
+            "id": "2027-01-04T09:00",
+            "label": "Monday, January 4 at 9 AM"
+          },
+          {
+            "id": "2027-01-04T10:00",
+            "label": "Monday, January 4 at 10 AM"
+          },
+          {
+            "id": "2027-01-04T11:00",
+            "label": "Monday, January 4 at 11 AM"
+          },
+          {
+            "id": "2027-01-04T14:00",
+            "label": "Monday, January 4 at 2 PM"
+          },
+          {
+            "id": "2027-01-04T15:00",
+            "label": "Monday, January 4 at 3 PM"
+          },
+          {
+            "id": "2027-01-04T16:00",
+            "label": "Monday, January 4 at 4 PM"
+          },
+          {
+            "id": "2027-01-05T09:00",
+            "label": "Tuesday, January 5 at 9 AM"
+          },
+          {
+            "id": "2027-01-05T10:00",
+            "label": "Tuesday, January 5 at 10 AM"
+          },
+          {
+            "id": "2027-01-05T11:00",
+            "label": "Tuesday, January 5 at 11 AM"
+          },
+          {
+            "id": "2027-01-05T14:00",
+            "label": "Tuesday, January 5 at 2 PM"
+          },
+          {
+            "id": "2027-01-05T15:00",
+            "label": "Tuesday, January 5 at 3 PM"
+          },
+          {
+            "id": "2027-01-05T16:00",
+            "label": "Tuesday, January 5 at 4 PM"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "book_slot",
+      "args": {
+        "slot": "2027-01-01T14:00",
+        "full_name": "Wei Zhang"
+      },
+      "result": {
+        "status": "booked",
+        "slot": "2027-01-01T14:00",
+        "label": "Friday, January 1 at 2 PM"
+      }
+    }
+  ],
+  "transcript": [
+    {
+      "role": "assistant",
+      "text": "Hello, I'm the clinic's scheduling assistant. Would you like to book, reschedule, or cancel an appointment today?"
+    },
+    {
+      "role": "user",
+      "text": "I'd like to book an appointment for a skin check."
+    },
+    {
+      "role": "function_call",
+      "function": "choose_intent",
+      "args": {
+        "intent": "book"
+      },
+      "result": {
+        "status": "success",
+        "intent": "book"
+      }
+    },
+    {
+      "role": "assistant",
+      "text": "Can I have your full name, please?"
+    },
+    {
+      "role": "user",
+      "text": "Wei Zhang."
+    },
+    {
+      "role": "function_call",
+      "function": "record_details",
+      "args": {
+        "full_name": "Wei Zhang",
+        "reason": "skin check"
+      },
+      "result": {
+        "status": "success",
+        "full_name": "Wei Zhang",
+        "reason": "skin check"
+      }
+    },
+    {
+      "role": "function_call",
+      "function": "check_availability",
+      "args": {},
+      "result": {
+        "slots": [
+          {
+            "id": "2026-12-31T11:00",
+            "label": "Thursday, December 31 at 11 AM"
+          },
+          {
+            "id": "2026-12-31T15:00",
+            "label": "Thursday, December 31 at 3 PM"
+          },
+          {
+            "id": "2026-12-31T16:00",
+            "label": "Thursday, December 31 at 4 PM"
+          },
+          {
+            "id": "2027-01-01T10:00",
+            "label": "Friday, January 1 at 10 AM"
+          },
+          {
+            "id": "2027-01-01T11:00",
+            "label": "Friday, January 1 at 11 AM"
+          },
+          {
+            "id": "2027-01-01T14:00",
+            "label": "Friday, January 1 at 2 PM"
+          },
+          {
+            "id": "2027-01-01T15:00",
+            "label": "Friday, January 1 at 3 PM"
+          },
+          {
+            "id": "2027-01-01T16:00",
+            "label": "Friday, January 1 at 4 PM"
+          },
+          {
+            "id": "2027-01-04T09:00",
+            "label": "Monday, January 4 at 9 AM"
+          },
+          {
+            "id": "2027-01-04T10:00",
+            "label": "Monday, January 4 at 10 AM"
+          },
+          {
+            "id": "2027-01-04T11:00",
+            "label": "Monday, January 4 at 11 AM"
+          },
+          {
+            "id": "2027-01-04T14:00",
+            "label": "Monday, January 4 at 2 PM"
+          },
+          {
+            "id": "2027-01-04T15:00",
+            "label": "Monday, January 4 at 3 PM"
+          },
+          {
+            "id": "2027-01-04T16:00",
+            "label": "Monday, January 4 at 4 PM"
+          },
+          {
+            "id": "2027-01-05T09:00",
+            "label": "Tuesday, January 5 at 9 AM"
+          },
+          {
+            "id": "2027-01-05T10:00",
+            "label": "Tuesday, January 5 at 10 AM"
+          },
+          {
+            "id": "2027-01-05T11:00",
+            "label": "Tuesday, January 5 at 11 AM"
+          },
+          {
+            "id": "2027-01-05T14:00",
+            "label": "Tuesday, January 5 at 2 PM"
+          },
+          {
+            "id": "2027-01-05T15:00",
+            "label": "Tuesday, January 5 at 3 PM"
+          },
+          {
+            "id": "2027-01-05T16:00",
+            "label": "Tuesday, January 5 at 4 PM"
+          }
+        ]
+      }
+    },
+    {
+      "role": "assistant",
+      "text": "I have appointments available on Thursday, December 31 at eleven in the morning and three in the afternoon. Which time would you prefer?"
+    },
+    {
+      "role": "user",
+      "text": "Do you have any other times available?"
+    },
+    {
+      "role": "assistant",
+      "text": "How about Friday, January first, at ten in the morning or eleven in the morning?"
+    },
+    {
+      "role": "user",
+      "text": "Could you tell me more options, please?"
+    },
+    {
+      "role": "assistant",
+      "text": "Of course, I also have Monday, January fourth, at nine in the morning or ten in the morning. Would either of these work for you?"
+    },
+    {
+      "role": "user",
+      "text": "Could I hear a few more times before I choose?"
+    },
+    {
+      "role": "assistant",
+      "text": "Certainly, how about Friday, January first, at two in the afternoon or three in the afternoon?"
+    },
+    {
+      "role": "user",
+      "text": "Friday, January first at two in the afternoon works for me."
+    },
+    {
+      "role": "function_call",
+      "function": "book_slot",
+      "args": {
+        "slot": "2027-01-01T14:00",
+        "full_name": "Wei Zhang"
+      },
+      "result": {
+        "status": "booked",
+        "slot": "2027-01-01T14:00",
+        "label": "Friday, January 1 at 2 PM"
+      }
+    },
+    {
+      "role": "assistant",
+      "text": "Your appointment is confirmed for Friday, January first at two in the afternoon. Looking forward to seeing you then."
+    },
+    {
+      "role": "user",
+      "text": "Thank you."
+    },
+    {
+      "role": "assistant",
+      "text": "You're welcome. Have a great day!"
+    }
+  ]
+}

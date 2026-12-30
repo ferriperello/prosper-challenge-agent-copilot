@@ -72,6 +72,7 @@ When a voice call ends, `bot.py` writes one record with `CallLog` ([storage.md](
 | Field | Holds |
 |---|---|
 | `id` | the call id, which sorts by time |
+| `source` | `"generated"` for the seeded calls made by a script ([calls.md](calls.md)); absent for real calls |
 | `agent_id`, `target` | what ran: `"draft"` or `"latest"` |
 | `version` | the version number, when `target` is `"latest"` |
 | `graph` | a copy of the draft that ran, when `target` is `"draft"`: drafts change, versions don't |

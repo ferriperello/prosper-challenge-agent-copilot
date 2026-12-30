@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { createAgent, deleteScenario, getAgent, getRun, listAgents, listScenarios, listTools, type Options, saveDraft, saveVersion, startRun, validateGraph } from '../sdk.gen';
-import type { CreateAgentData, CreateAgentError, CreateAgentResponse, DeleteScenarioData, DeleteScenarioError, DeleteScenarioResponse, GetAgentData, GetAgentError, GetAgentResponse, GetRunData, GetRunError, GetRunResponse, ListAgentsData, ListAgentsResponse, ListScenariosData, ListScenariosError, ListScenariosResponse, ListToolsData, ListToolsResponse, SaveDraftData, SaveDraftError, SaveDraftResponse, SaveVersionData, SaveVersionError, SaveVersionResponse, StartRunData, StartRunError, StartRunResponse, ValidateGraphData, ValidateGraphError, ValidateGraphResponse } from '../types.gen';
+import { createAgent, deleteScenario, getAgent, getCall, getFunnel, getRun, listAgents, listCalls, listFeedback, listScenarios, listTools, type Options, saveDraft, saveVersion, startRun, validateGraph } from '../sdk.gen';
+import type { CreateAgentData, CreateAgentError, CreateAgentResponse, DeleteScenarioData, DeleteScenarioError, DeleteScenarioResponse, GetAgentData, GetAgentError, GetAgentResponse, GetCallData, GetCallError, GetCallResponse, GetFunnelData, GetFunnelError, GetFunnelResponse, GetRunData, GetRunError, GetRunResponse, ListAgentsData, ListAgentsResponse, ListCallsData, ListCallsError, ListCallsResponse, ListFeedbackData, ListFeedbackError, ListFeedbackResponse, ListScenariosData, ListScenariosError, ListScenariosResponse, ListToolsData, ListToolsResponse, SaveDraftData, SaveDraftError, SaveDraftResponse, SaveVersionData, SaveVersionError, SaveVersionResponse, StartRunData, StartRunError, StartRunResponse, ValidateGraphData, ValidateGraphError, ValidateGraphResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -241,4 +241,78 @@ export const getRunOptions = (options: Options<GetRunData>) => queryOptions<GetR
         return data;
     },
     queryKey: getRunQueryKey(options)
+});
+
+export const listCallsQueryKey = (options: Options<ListCallsData>) => createQueryKey('listCalls', options);
+
+/**
+ * List Calls
+ */
+export const listCallsOptions = (options: Options<ListCallsData>) => queryOptions<ListCallsResponse, ListCallsError, ListCallsResponse, ReturnType<typeof listCallsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listCalls({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listCallsQueryKey(options)
+});
+
+export const getCallQueryKey = (options: Options<GetCallData>) => createQueryKey('getCall', options);
+
+/**
+ * Get Call
+ */
+export const getCallOptions = (options: Options<GetCallData>) => queryOptions<GetCallResponse, GetCallError, GetCallResponse, ReturnType<typeof getCallQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getCall({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getCallQueryKey(options)
+});
+
+export const getFunnelQueryKey = (options: Options<GetFunnelData>) => createQueryKey('getFunnel', options);
+
+/**
+ * Get Funnel
+ *
+ * Counts over the agent's production calls: all versions, or the one named.
+ */
+export const getFunnelOptions = (options: Options<GetFunnelData>) => queryOptions<GetFunnelResponse, GetFunnelError, GetFunnelResponse, ReturnType<typeof getFunnelQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getFunnel({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getFunnelQueryKey(options)
+});
+
+export const listFeedbackQueryKey = (options: Options<ListFeedbackData>) => createQueryKey('listFeedback', options);
+
+/**
+ * List Feedback
+ */
+export const listFeedbackOptions = (options: Options<ListFeedbackData>) => queryOptions<ListFeedbackResponse, ListFeedbackError, ListFeedbackResponse, ReturnType<typeof listFeedbackQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listFeedback({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listFeedbackQueryKey(options)
 });

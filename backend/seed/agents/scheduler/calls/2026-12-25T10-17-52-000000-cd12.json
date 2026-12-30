@@ -1,0 +1,177 @@
+{
+  "id": "2026-12-25T10-17-52-000000-cd12",
+  "source": "generated",
+  "agent_id": "scheduler",
+  "target": "latest",
+  "version": 1,
+  "started_at": "2026-12-25T10:17:52+00:00",
+  "ended_at": "2026-12-25T10:18:07+00:00",
+  "ended_by": "agent",
+  "nodes": [
+    "greeting",
+    "collect_details",
+    "offer_times",
+    "confirm"
+  ],
+  "tool_calls": [
+    {
+      "tool": "check_availability",
+      "args": {
+        "weekday": "thursday"
+      },
+      "result": {
+        "slots": [
+          {
+            "id": "2026-12-31T09:00",
+            "label": "Thursday, December 31 at 9 AM"
+          },
+          {
+            "id": "2026-12-31T11:00",
+            "label": "Thursday, December 31 at 11 AM"
+          },
+          {
+            "id": "2026-12-31T14:00",
+            "label": "Thursday, December 31 at 2 PM"
+          },
+          {
+            "id": "2026-12-31T15:00",
+            "label": "Thursday, December 31 at 3 PM"
+          },
+          {
+            "id": "2026-12-31T16:00",
+            "label": "Thursday, December 31 at 4 PM"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "book_slot",
+      "args": {
+        "slot": "2026-12-31T14:00",
+        "full_name": "Omar Haddad"
+      },
+      "result": {
+        "status": "booked",
+        "slot": "2026-12-31T14:00",
+        "label": "Thursday, December 31 at 2 PM"
+      }
+    }
+  ],
+  "transcript": [
+    {
+      "role": "assistant",
+      "text": "Hello! I'm the clinic's scheduling assistant. Are you looking to book, reschedule, or cancel an appointment today?"
+    },
+    {
+      "role": "user",
+      "text": "I’d like to book an appointment, please. Thursday afternoon if possible."
+    },
+    {
+      "role": "function_call",
+      "function": "choose_intent",
+      "args": {
+        "intent": "book"
+      },
+      "result": {
+        "status": "success",
+        "intent": "book"
+      }
+    },
+    {
+      "role": "assistant",
+      "text": "Could you please tell me your full name?"
+    },
+    {
+      "role": "user",
+      "text": "Omar Haddad."
+    },
+    {
+      "role": "assistant",
+      "text": "Thank you, Omar. What's the reason for your visit?"
+    },
+    {
+      "role": "user",
+      "text": "It’s for a sprained ankle."
+    },
+    {
+      "role": "function_call",
+      "function": "record_details",
+      "args": {
+        "full_name": "Omar Haddad",
+        "reason": "sprained ankle"
+      },
+      "result": {
+        "status": "success",
+        "full_name": "Omar Haddad",
+        "reason": "sprained ankle"
+      }
+    },
+    {
+      "role": "function_call",
+      "function": "check_availability",
+      "args": {
+        "weekday": "thursday"
+      },
+      "result": {
+        "slots": [
+          {
+            "id": "2026-12-31T09:00",
+            "label": "Thursday, December 31 at 9 AM"
+          },
+          {
+            "id": "2026-12-31T11:00",
+            "label": "Thursday, December 31 at 11 AM"
+          },
+          {
+            "id": "2026-12-31T14:00",
+            "label": "Thursday, December 31 at 2 PM"
+          },
+          {
+            "id": "2026-12-31T15:00",
+            "label": "Thursday, December 31 at 3 PM"
+          },
+          {
+            "id": "2026-12-31T16:00",
+            "label": "Thursday, December 31 at 4 PM"
+          }
+        ]
+      }
+    },
+    {
+      "role": "assistant",
+      "text": "I've found two available times: Thursday, December 31 at 2 PM and Thursday, December 31 at 3 PM. Which one would you like?"
+    },
+    {
+      "role": "user",
+      "text": "2 PM, please."
+    },
+    {
+      "role": "function_call",
+      "function": "book_slot",
+      "args": {
+        "slot": "2026-12-31T14:00",
+        "full_name": "Omar Haddad"
+      },
+      "result": {
+        "status": "booked",
+        "slot": "2026-12-31T14:00",
+        "label": "Thursday, December 31 at 2 PM"
+      }
+    },
+    {
+      "role": "function_call",
+      "function": "select_time",
+      "args": {
+        "slot": "2026-12-31T14:00"
+      },
+      "result": {
+        "status": "success",
+        "slot": "2026-12-31T14:00"
+      }
+    },
+    {
+      "role": "assistant",
+      "text": "Your appointment with us is confirmed, Omar Haddad, for Thursday, December 31 at 2 PM. Thank you for choosing our clinic, and have a great day! Goodbye."
+    }
+  ]
+}

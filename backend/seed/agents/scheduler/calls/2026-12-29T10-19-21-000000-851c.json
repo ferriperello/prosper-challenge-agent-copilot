@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-29T10-19-21-000000-851c",
+  "source": "generated",
+  "agent_id": "scheduler",
+  "target": "latest",
+  "version": 1,
+  "started_at": "2026-12-29T10:19:21+00:00",
+  "ended_at": "2026-12-29T10:19:26+00:00",
+  "ended_by": "caller",
+  "nodes": [
+    "greeting"
+  ],
+  "tool_calls": [],
+  "transcript": [
+    {
+      "role": "assistant",
+      "text": "Hello! I'm the clinic's scheduling assistant. Would you like to book, reschedule, or cancel an appointment today?"
+    },
+    {
+      "role": "user",
+      "text": "Hi, I’m calling to request a prescription refill. It’s for my blood pressure medication, lisinopril."
+    },
+    {
+      "role": "assistant",
+      "text": "For prescription refills, please contact the clinic directly or use the patient portal. Can I assist you with booking, rescheduling, or canceling an appointment today?"
+    },
+    {
+      "role": "user",
+      "text": "No, that’s all I needed. Thank you."
+    },
+    {
+      "role": "assistant",
+      "text": "You're welcome! If you need any assistance in the future, don't hesitate to call. Have a great day!"
+    }
+  ]
+}

@@ -121,6 +121,14 @@ export type CalendarSetup = {
  */
 export type CallRecord = {
     /**
+     * Id
+     */
+    id?: string | null;
+    /**
+     * Source
+     */
+    source?: string | null;
+    /**
      * Agent Id
      */
     agent_id: string;
@@ -149,7 +157,7 @@ export type CallRecord = {
     /**
      * Ended By
      */
-    ended_by: 'agent' | 'caller' | 'turn_limit';
+    ended_by?: 'agent' | 'caller' | 'turn_limit' | null;
     /**
      * Nodes
      */
@@ -162,6 +170,50 @@ export type CallRecord = {
      * Transcript
      */
     transcript: Array<TextTurn | FunctionCallTurn>;
+};
+
+/**
+ * CallSummary
+ *
+ * One call in a list: enough to pick it, without its transcript.
+ */
+export type CallSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Ended At
+     */
+    ended_at: string;
+    /**
+     * Target
+     */
+    target: 'draft' | 'latest';
+    /**
+     * Version
+     */
+    version?: number | null;
+    /**
+     * Ended By
+     */
+    ended_by?: 'agent' | 'caller' | 'turn_limit' | null;
+    /**
+     * Last Node
+     */
+    last_node?: string | null;
+    /**
+     * Turns
+     */
+    turns: number;
+    /**
+     * Source
+     */
+    source?: string | null;
 };
 
 /**
@@ -266,6 +318,34 @@ export type Expectation = {
 };
 
 /**
+ * FlaggedIssue
+ *
+ * One report about an agent, in the reporter's words.
+ */
+export type FlaggedIssue = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Author
+     */
+    author: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Call Id
+     */
+    call_id?: string | null;
+};
+
+/**
  * FunctionCallTurn
  *
  * A function the agent called, a tool or a move to another node, in its place in the call.
@@ -289,6 +369,50 @@ export type FunctionCallTurn = {
      * Result
      */
     result?: unknown;
+};
+
+/**
+ * Funnel
+ *
+ * Counts over a set of calls.
+ */
+export type Funnel = {
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Nodes
+     */
+    nodes: {
+        [key: string]: number;
+    };
+    /**
+     * Steps
+     */
+    steps: {
+        [key: string]: number;
+    };
+    /**
+     * Last Nodes
+     */
+    last_nodes: {
+        [key: string]: number;
+    };
+    /**
+     * Ended By
+     */
+    ended_by: {
+        [key: string]: number;
+    };
+    /**
+     * Tools
+     */
+    tools: {
+        [key: string]: {
+            [key: string]: number;
+        };
+    };
 };
 
 /**
@@ -1193,3 +1317,136 @@ export type GetRunResponses = {
 };
 
 export type GetRunResponse = GetRunResponses[keyof GetRunResponses];
+
+export type ListCallsData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/calls';
+};
+
+export type ListCallsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListCallsError = ListCallsErrors[keyof ListCallsErrors];
+
+export type ListCallsResponses = {
+    /**
+     * Response List Calls
+     *
+     * Successful Response
+     */
+    200: Array<CallSummary>;
+};
+
+export type ListCallsResponse = ListCallsResponses[keyof ListCallsResponses];
+
+export type GetCallData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+        /**
+         * Call Id
+         */
+        call_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/calls/{call_id}';
+};
+
+export type GetCallErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetCallError = GetCallErrors[keyof GetCallErrors];
+
+export type GetCallResponses = {
+    /**
+     * Successful Response
+     */
+    200: CallRecord;
+};
+
+export type GetCallResponse = GetCallResponses[keyof GetCallResponses];
+
+export type GetFunnelData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: {
+        /**
+         * Version
+         */
+        version?: number | null;
+    };
+    url: '/agents/{agent_id}/funnel';
+};
+
+export type GetFunnelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFunnelError = GetFunnelErrors[keyof GetFunnelErrors];
+
+export type GetFunnelResponses = {
+    /**
+     * Successful Response
+     */
+    200: Funnel;
+};
+
+export type GetFunnelResponse = GetFunnelResponses[keyof GetFunnelResponses];
+
+export type ListFeedbackData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/feedback';
+};
+
+export type ListFeedbackErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListFeedbackError = ListFeedbackErrors[keyof ListFeedbackErrors];
+
+export type ListFeedbackResponses = {
+    /**
+     * Response List Feedback
+     *
+     * Successful Response
+     */
+    200: Array<FlaggedIssue>;
+};
+
+export type ListFeedbackResponse = ListFeedbackResponses[keyof ListFeedbackResponses];

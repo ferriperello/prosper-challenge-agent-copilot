@@ -1,0 +1,14 @@
+[
+  {"persona": {"name": "Marta Vidal", "facts": {"reason for the visit": "a yearly check-up"}, "behaviour": "relaxed, takes the first time offered"}, "goal": "Book a yearly check-up this week."},
+  {"persona": {"name": "Omar Haddad", "facts": {"reason for the visit": "a sprained ankle", "preferred time": "Thursday afternoon"}, "behaviour": "knows exactly when he wants to come"}, "goal": "Book an appointment on Thursday afternoon."},
+  {"persona": {"name": "Lucía Ferrer", "facts": {"reason for the visit": "a rash on her arm"}, "behaviour": "hesitant, changes her mind once about the time"}, "goal": "Book an appointment for a rash."},
+  {"persona": {"name": "James Whitfield", "facts": {"reason for the visit": "back pain", "preferred time": "Saturday morning"}, "behaviour": "busy on weekdays; accepts a weekday only if pushed"}, "goal": "Book on Saturday morning if possible."},
+  {"persona": {"name": "Priya Raman", "facts": {"reason for the visit": "a follow-up on blood tests", "insurance": "Sanitas"}, "behaviour": "asks whether the clinic takes her insurance before booking"}, "goal": "Find out if her insurance is accepted, then book."},
+  {"persona": {"name": "Tomás Ortega", "facts": {"reason for the visit": "a flu shot"}, "behaviour": "terse, gives one-word answers"}, "goal": "Book a flu shot."},
+  {"persona": {"name": "Grace Liu", "facts": {"reason for the visit": "a child's vaccination", "child's name": "Emma Liu"}, "behaviour": "booking for her daughter, gives the child's name when asked whose appointment it is"}, "goal": "Book a vaccination for her daughter."},
+  {"persona": {"name": "Hugo Martín", "facts": {"existing appointment": "Thursday at 10 AM"}, "behaviour": "only wants to cancel"}, "goal": "Cancel his appointment on Thursday at 10 AM.", "booking": {"weekday": "thursday", "hour": 10}},
+  {"persona": {"name": "Sara Kowalski", "facts": {"existing appointment": "Wednesday at 3 PM"}, "behaviour": "wants to move it to Friday"}, "goal": "Reschedule her Wednesday 3 PM appointment to Friday.", "booking": {"weekday": "wednesday", "hour": 15}},
+  {"persona": {"name": "Daniel Okoro", "facts": {"medication": "lisinopril"}, "behaviour": "polite, persistent"}, "goal": "Get a prescription refill for his blood pressure medication."},
+  {"persona": {"name": "Elena Petrova", "facts": {"reason for the visit": "headaches"}, "behaviour": "in a hurry; hangs up if the call takes too long"}, "goal": "Book quickly, in as few words as possible."},
+  {"persona": {"name": "Wei Zhang", "facts": {"reason for the visit": "a skin check"}, "behaviour": "asks to hear more times than the two offered"}, "goal": "Book a skin check, choosing from more than two options."}
+]

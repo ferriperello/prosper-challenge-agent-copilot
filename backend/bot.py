@@ -34,10 +34,10 @@ from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.workers.runner import WorkerRunner
 
-from api import create_router, create_scenario_router
+from api import create_call_router, create_router, create_scenario_router
 from runtime import CallCore, choose_agent
 from scenarios import CalendarSetup, ScenarioRunner
-from storage import AgentStore, CallLog, ScenarioStore, seed_if_empty
+from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore, seed_if_empty
 from tools.scheduling import SlotCalendar, scheduling_tools
 
 # Load .env next to this file, so the bot runs the same from the repo root or backend/.
@@ -56,13 +56,14 @@ def fresh_tools(setup: CalendarSetup) -> dict:
     calendar = SlotCalendar.week_from(date.today(), setup.free_slots, setup.taken_during_call, bookings)
     return scheduling_tools(calendar)
 
-# Agents, versions and layouts, and the call records, as JSON files. The data folder
+# Agents, versions and layouts, call records, scenarios and flagged issues, as JSON files. The data folder
 # is the live store, ignored by git; it starts as a copy of the committed seed.
 DATA = Path(__file__).parent / "data"
 seed_if_empty(DATA, Path(__file__).parent / "seed")
 STORE = AgentStore(DATA)
 CALLS = CallLog(DATA)
 SCENARIOS = ScenarioStore(DATA)
+FEEDBACK = FeedbackStore(DATA)
 
 # The simulated caller and the judge of scenario runs; their model is set in .env.
 RUNNER = ScenarioRunner(
@@ -178,4 +179,5 @@ if __name__ == "__main__":
 
     app.include_router(create_router(STORE, TOOLS))
     app.include_router(create_scenario_router(STORE, SCENARIOS, RUNNER, TOOLS.keys()))
+    app.include_router(create_call_router(CALLS, FEEDBACK))
     main()

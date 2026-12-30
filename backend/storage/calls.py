@@ -15,6 +15,10 @@ from .agents import agent_folder
 from .files import read_json, write_json
 
 
+class UnknownCallError(LookupError):
+    """Raised when an agent has no call with that id."""
+
+
 class CallLog:
     """Call records as JSON files, grouped by agent."""
 
@@ -37,3 +41,11 @@ class CallLog:
         if not folder.is_dir():
             return []
         return [read_json(p) for p in sorted(folder.glob("*.json"))]
+
+    def get_call(self, agent_id: str, call_id: str) -> dict:
+        path = agent_folder(self._agents, agent_id) / "calls" / f"{call_id}.json"
+        # Call ids are times and hex: letters, digits and dashes only, so a request
+        # can't point outside the folder.
+        if not all(c.isalnum() or c == "-" for c in call_id) or not path.is_file():
+            raise UnknownCallError(call_id)
+        return read_json(path)

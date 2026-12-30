@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAgentData, CreateAgentErrors, CreateAgentResponses, DeleteScenarioData, DeleteScenarioErrors, DeleteScenarioResponses, GetAgentData, GetAgentErrors, GetAgentResponses, GetRunData, GetRunErrors, GetRunResponses, ListAgentsData, ListAgentsResponses, ListScenariosData, ListScenariosErrors, ListScenariosResponses, ListToolsData, ListToolsResponses, SaveDraftData, SaveDraftErrors, SaveDraftResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, StartRunData, StartRunErrors, StartRunResponses, ValidateGraphData, ValidateGraphErrors, ValidateGraphResponses } from './types.gen';
+import type { CreateAgentData, CreateAgentErrors, CreateAgentResponses, DeleteScenarioData, DeleteScenarioErrors, DeleteScenarioResponses, GetAgentData, GetAgentErrors, GetAgentResponses, GetCallData, GetCallErrors, GetCallResponses, GetFunnelData, GetFunnelErrors, GetFunnelResponses, GetRunData, GetRunErrors, GetRunResponses, ListAgentsData, ListAgentsResponses, ListCallsData, ListCallsErrors, ListCallsResponses, ListFeedbackData, ListFeedbackErrors, ListFeedbackResponses, ListScenariosData, ListScenariosErrors, ListScenariosResponses, ListToolsData, ListToolsResponses, SaveDraftData, SaveDraftErrors, SaveDraftResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, StartRunData, StartRunErrors, StartRunResponses, ValidateGraphData, ValidateGraphErrors, ValidateGraphResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -112,3 +112,25 @@ export const startRun = <ThrowOnError extends boolean = false>(options: Options<
  * Get Run
  */
 export const getRun = <ThrowOnError extends boolean = false>(options: Options<GetRunData, ThrowOnError>): RequestResult<GetRunResponses, GetRunErrors, ThrowOnError> => (options.client ?? client).get<GetRunResponses, GetRunErrors, ThrowOnError>({ url: '/agents/{agent_id}/runs/{run_id}', ...options });
+
+/**
+ * List Calls
+ */
+export const listCalls = <ThrowOnError extends boolean = false>(options: Options<ListCallsData, ThrowOnError>): RequestResult<ListCallsResponses, ListCallsErrors, ThrowOnError> => (options.client ?? client).get<ListCallsResponses, ListCallsErrors, ThrowOnError>({ url: '/agents/{agent_id}/calls', ...options });
+
+/**
+ * Get Call
+ */
+export const getCall = <ThrowOnError extends boolean = false>(options: Options<GetCallData, ThrowOnError>): RequestResult<GetCallResponses, GetCallErrors, ThrowOnError> => (options.client ?? client).get<GetCallResponses, GetCallErrors, ThrowOnError>({ url: '/agents/{agent_id}/calls/{call_id}', ...options });
+
+/**
+ * Get Funnel
+ *
+ * Counts over the agent's production calls: all versions, or the one named.
+ */
+export const getFunnel = <ThrowOnError extends boolean = false>(options: Options<GetFunnelData, ThrowOnError>): RequestResult<GetFunnelResponses, GetFunnelErrors, ThrowOnError> => (options.client ?? client).get<GetFunnelResponses, GetFunnelErrors, ThrowOnError>({ url: '/agents/{agent_id}/funnel', ...options });
+
+/**
+ * List Feedback
+ */
+export const listFeedback = <ThrowOnError extends boolean = false>(options: Options<ListFeedbackData, ThrowOnError>): RequestResult<ListFeedbackResponses, ListFeedbackErrors, ThrowOnError> => (options.client ?? client).get<ListFeedbackResponses, ListFeedbackErrors, ThrowOnError>({ url: '/agents/{agent_id}/feedback', ...options });

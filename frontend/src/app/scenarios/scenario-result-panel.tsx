@@ -138,7 +138,9 @@ function Transcript({ record }: { record: CallRecord }) {
   return (
     <Stack sx={{ gap: 1.5 }}>
       <Typography variant="caption" color="text.secondary">
-        {record.nodes.join(' → ')} · ended by {endedBy[record.ended_by]}
+        {record.nodes.join(' → ')}
+        {/* Older records don't say how the call ended. */}
+        {record.ended_by && ` · ended by ${endedBy[record.ended_by]}`}
       </Typography>
       {record.transcript.map((turn, index) =>
         turn.role === 'function_call' ? (
