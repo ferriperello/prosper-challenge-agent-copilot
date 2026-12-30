@@ -1,4 +1,5 @@
-import { type Edge, MarkerType, type Node } from '@xyflow/react';
+import { type Edge, type EdgeMarker, MarkerType, type Node } from '@xyflow/react';
+import type { Funnel } from 'client/types.gen';
 import {
   END,
   edgesOf,
@@ -14,7 +15,18 @@ import {
   START,
 } from './editor.types';
 
-export type CardData = { node: GraphNode; marked: boolean; active: boolean };
+// What the calls overlay shows on a card: calls that reached the node, and calls that
+// ended there although it doesn't end the call.
+export type CardTraffic = { calls: number; endedHere: number };
+// What it shows on an edge: calls that took it, and their share of all calls.
+export type EdgeTraffic = { count: number; share: number };
+
+export type CardData = {
+  node: GraphNode;
+  marked: boolean;
+  active: boolean;
+  traffic: CardTraffic | null;
+};
 export type CardNode = Node<CardData, 'card'>;
 export type MarkerNode = Node<{ label: 'Start' | 'End' }, 'marker'>;
 export type FlowNode = CardNode | MarkerNode;
@@ -27,6 +39,8 @@ export interface FlowInput {
   selection: Selection;
   marks: Issue[];
   activeNode: string | null;
+  // The funnel the calls overlay draws, or null when it's off.
+  traffic: Funnel | null;
 }
 
 // What a card's flow node is built from; when none of it changed, the node object
@@ -37,6 +51,7 @@ type CardInputs = {
   selected: boolean;
   marked: boolean;
   active: boolean;
+  traffic: CardTraffic | null;
   measured: Measured | undefined;
 };
 type Cached = { inputs: CardInputs; flowNode: CardNode };
@@ -48,6 +63,8 @@ const sameInputs = (a: CardInputs, b: CardInputs) =>
   a.selected === b.selected &&
   a.marked === b.marked &&
   a.active === b.active &&
+  a.traffic?.calls === b.traffic?.calls &&
+  a.traffic?.endedHere === b.traffic?.endedHere &&
   a.measured === b.measured &&
   a.position.x === b.position.x &&
   a.position.y === b.position.y;
@@ -65,6 +82,28 @@ export const isCardMarked = (node: GraphNode, marks: Issue[]) =>
 export const isEdgeMarked = (node: GraphNode, fn: string, marks: Issue[]) =>
   marks.some((mark) => mark.node === (node.name ?? '') && mark.function === fn);
 
+// A card's traffic: calls that reached it, and calls that ended in it when it isn't an
+// end node, which means the agent stopped somewhere it shouldn't.
+export const cardTraffic = (node: GraphNode, funnel: Funnel): CardTraffic => {
+  const name = node.name ?? '';
+  return {
+    calls: funnel.nodes[name] ?? 0,
+    endedHere: node.end ? 0 : (funnel.last_nodes[name] ?? 0),
+  };
+};
+
+// The funnel counts steps by node names, as "a → b"; two edges between the same
+// nodes share one count.
+export const stepKey = (source: string, target: string) => `${source} → ${target}`;
+
+const edgeTraffic = (count: number, funnel: Funnel): EdgeTraffic => ({
+  count,
+  share: funnel.calls ? count / funnel.calls : 0,
+});
+
+// An edge's stroke grows with its share of calls, from 2 px to 10 px.
+export const edgeWidth = (traffic: EdgeTraffic | null) => (traffic ? 2 + 8 * traffic.share : 2);
+
 // Cards with the same name share one stored position; each repeat is nudged down so
 // it stays visible while the issues panel reports the duplicate.
 const DUPLICATE_OFFSET = 32;
@@ -75,7 +114,7 @@ export function toFlowNodes(
   measured: ReadonlyMap<string, Measured>,
   cache: FlowNodeCache,
 ): FlowNode[] {
-  const { graph, nodeIds, layout, selection, marks, activeNode } = input;
+  const { graph, nodeIds, layout, selection, marks, activeNode, traffic } = input;
   const seen = new Map<string, number>();
   const live = new Set<NodeId>();
 
@@ -92,6 +131,7 @@ export function toFlowNodes(
       selected: selection?.kind === 'node' && selection.id === id,
       marked: isCardMarked(node, marks),
       active: activeNode === name,
+      traffic: traffic ? cardTraffic(node, traffic) : null,
       measured: measured.get(id),
     };
     const cached = cache.get(id);
@@ -102,7 +142,7 @@ export function toFlowNodes(
       position: inputs.position,
       selected: inputs.selected,
       measured: inputs.measured,
-      data: { node, marked: inputs.marked, active: inputs.active },
+      data: { node, marked: inputs.marked, active: inputs.active, traffic: inputs.traffic },
     };
     cache.set(id, { inputs, flowNode });
     return flowNode;
@@ -125,18 +165,29 @@ export function toFlowNodes(
 export const EDGE_COLOR = '#cbd5e1';
 export const EDGE_SELECTED_COLOR = '#a5b4fc';
 export const EDGE_MARKED_COLOR = '#f87171';
-const arrow = { type: MarkerType.ArrowClosed, width: 18, height: 18, color: EDGE_COLOR };
-// The Start and End edges use React Flow's default edge; this draws them like the others.
+const ARROW_SIZE = 18;
+// SVG scales an arrowhead with its edge's stroke, so a wider edge gets a smaller size
+// and every arrowhead looks the same.
+const arrowFor = (width: number): EdgeMarker => ({
+  type: MarkerType.ArrowClosed,
+  width: (ARROW_SIZE * 2) / width,
+  height: (ARROW_SIZE * 2) / width,
+  color: EDGE_COLOR,
+});
+// The Start and End edges are drawn like the others, without a condition to show.
 const markerEdgeStyle = { stroke: EDGE_COLOR, strokeWidth: 2 };
 
 // React Flow's edges: each graph edge labelled with its description, Start to the
 // initial node, and each `end` node to End. An edge whose target names no node isn't
-// drawn; the issues panel reports it.
+// drawn; the issues panel reports it. With `traffic`, each edge carries its count: Start
+// the calls, an edge between cards its step, and an end node's edge to End the calls
+// that ended there.
 export function toFlowEdges(
   graph: Graph,
   nodeIds: NodeId[],
   selection: Selection,
   marks: Issue[],
+  traffic: Funnel | null = null,
 ): Edge[] {
   const nodes = nodesOf(graph);
   // The first node with each name; edges to a duplicated name go to it.
@@ -148,14 +199,17 @@ export function toFlowEdges(
   const edges: Edge[] = [];
   const initial = idByName.get(graph.initial_node ?? '');
   if (initial) {
+    const count = traffic ? edgeTraffic(traffic.calls, traffic) : null;
     edges.push({
       id: `${START}->${initial}`,
+      type: 'marker',
       source: START,
       target: initial,
       deletable: false,
       selectable: false,
-      markerEnd: arrow,
+      markerEnd: arrowFor(edgeWidth(count)),
       style: markerEdgeStyle,
+      data: { traffic: count },
     });
   }
   nodes.forEach((node, i) => {
@@ -163,6 +217,9 @@ export function toFlowEdges(
     edgesOf(node).forEach((edge, j) => {
       const target = idByName.get(edge.target ?? '');
       if (!target) return;
+      const count = traffic
+        ? edgeTraffic(traffic.steps[stepKey(node.name ?? '', edge.target ?? '')] ?? 0, traffic)
+        : null;
       edges.push({
         // By position, not function name: a draft may repeat a function name in one node.
         id: `${source}:${j}`,
@@ -177,17 +234,21 @@ export function toFlowEdges(
         data: {
           function: functionOf(edge),
           marked: isEdgeMarked(node, functionOf(edge), marks),
+          traffic: count,
         },
-        markerEnd: arrow,
+        markerEnd: arrowFor(edgeWidth(count)),
       });
     });
     if (node.end) {
+      const count = traffic ? edgeTraffic(traffic.last_nodes[node.name ?? ''] ?? 0, traffic) : null;
       edges.push({
         id: `${source}->${END}`,
+        type: 'marker',
         source,
         target: END,
-        markerEnd: arrow,
+        markerEnd: arrowFor(edgeWidth(count)),
         style: markerEdgeStyle,
+        data: { traffic: count },
       });
     }
   });

@@ -47,17 +47,17 @@ function EditorPage() {
 
   if (loadedId !== agentId || !sync) return null;
 
-  return <Editor agentId={agentId} sync={sync} hasVersions={agent.versions.length > 0} />;
+  return <Editor agentId={agentId} sync={sync} versions={agent.versions} />;
 }
 
 function Editor({
   agentId,
   sync,
-  hasVersions,
+  versions,
 }: {
   agentId: string;
   sync: DraftSync;
-  hasVersions: boolean;
+  versions: number[];
 }) {
   const queryClient = useQueryClient();
   const name = useEditorStore((s) => s.graph.name);
@@ -103,7 +103,7 @@ function Editor({
       <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ flex: 1, minHeight: 0 }}>
-            <Canvas key={agentId} readOnly={callRunning} />
+            <Canvas key={agentId} agentId={agentId} versions={versions} readOnly={callRunning} />
           </Box>
           <Strip
             tabs={[
@@ -132,7 +132,7 @@ function Editor({
             <CallPanel
               agentId={agentId}
               sync={sync}
-              hasVersions={hasVersions}
+              hasVersions={versions.length > 0}
               onClose={() => setCalling(false)}
               onRunningChange={setCallRunning}
             />

@@ -9,12 +9,33 @@ import { CARD } from './layout';
 // red error marks, and bright enough to find on the dark canvas.
 export const ACTIVE_COLOR = '#10b981';
 const ACTIVE_GLOW = '0 0 0 4px rgba(16, 185, 129, 0.45), 0 0 28px 6px rgba(16, 185, 129, 0.55)';
+// A node where calls ended although it doesn't end the call: amber, apart from the red errors.
+export const STRANDED_COLOR = '#f59e0b';
+// The calls overlay's count on each card.
+const COUNT_COLOR = '#334155';
+
+// A small label on the card's top edge.
+const badge = (bgcolor: string) =>
+  ({
+    position: 'absolute',
+    top: -11,
+    px: 0.75,
+    borderRadius: 1,
+    bgcolor,
+    color: 'common.white',
+    fontSize: 11,
+    fontWeight: 600,
+    lineHeight: '20px',
+    whiteSpace: 'nowrap',
+  }) as const;
 
 // A white card: the node's name, the first lines of its prompt, and a wrench with the
-// tool count. `memo` skips re-rendering while React Flow passes the same props, which the
+// tool count. With the calls overlay on, it shows how many calls reached the node, and
+// how many ended there when the node doesn't end the call. `memo` skips re-rendering while React Flow passes the same props, which the
 // per-node cache in graph-to-flow keeps true for every card you aren't editing.
 export const NodeCard = memo(function NodeCard({ data, selected }: NodeProps<CardNode>) {
-  const { node, marked, active } = data;
+  const { node, marked, active, traffic } = data;
+  const stranded = (traffic?.endedHere ?? 0) > 0;
   const prompt = node.task_messages?.[0]?.content;
   const tools = node.tools?.length ?? 0;
   const borderColor = marked
@@ -23,7 +44,9 @@ export const NodeCard = memo(function NodeCard({ data, selected }: NodeProps<Car
       ? ACTIVE_COLOR
       : selected
         ? 'primary.main'
-        : 'divider';
+        : stranded
+          ? STRANDED_COLOR
+          : 'divider';
 
   return (
     <Box
@@ -32,7 +55,7 @@ export const NodeCard = memo(function NodeCard({ data, selected }: NodeProps<Car
         minHeight: CARD.height,
         bgcolor: 'background.paper',
         position: 'relative',
-        border: active ? 3 : selected || marked ? 2 : 1,
+        border: active ? 3 : selected || marked || stranded ? 2 : 1,
         borderColor,
         borderRadius: 2,
         px: 1.5,
@@ -40,22 +63,15 @@ export const NodeCard = memo(function NodeCard({ data, selected }: NodeProps<Car
         boxShadow: active ? ACTIVE_GLOW : 'none',
       }}
     >
-      {active && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: -11,
-            right: 12,
-            px: 0.75,
-            borderRadius: 1,
-            bgcolor: ACTIVE_COLOR,
-            color: 'common.white',
-            fontSize: 11,
-            fontWeight: 600,
-            lineHeight: '20px',
-          }}
-        >
-          Live
+      {active && <Box sx={{ ...badge(ACTIVE_COLOR), right: 12 }}>Live</Box>}
+      {traffic && (
+        <Box sx={{ ...badge(COUNT_COLOR), left: 12 }}>
+          {traffic.calls} {traffic.calls === 1 ? 'call' : 'calls'}
+        </Box>
+      )}
+      {stranded && (
+        <Box sx={{ ...badge(STRANDED_COLOR), top: 'auto', bottom: -11, left: 12 }}>
+          {traffic?.endedHere} ended here
         </Box>
       )}
       <Handle type="target" position={Position.Left} />

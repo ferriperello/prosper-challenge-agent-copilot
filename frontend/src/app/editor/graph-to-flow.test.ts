@@ -1,7 +1,9 @@
+import { seededFunnel } from 'app/calls/calls.mock';
 import scheduler from '../../../../backend/example_flow.json';
 import { END, type Graph, type Issue, nodesOf, START } from './editor.types';
 import {
   EDGE_COLOR,
+  edgeWidth,
   type FlowInput,
   type FlowNodeCache,
   toFlowEdges,
@@ -18,6 +20,7 @@ const input = (overrides: Partial<FlowInput> = {}): FlowInput => ({
   selection: null,
   marks: [],
   activeNode: null,
+  traffic: null,
   ...overrides,
 });
 
@@ -76,6 +79,29 @@ describe('toFlowNodes', () => {
     expect(card([issue('book_slot')])).toMatchObject({ marked: true });
     expect(card([issue('select_time')])).toMatchObject({ marked: false });
   });
+
+  it('shows no traffic while the calls overlay is off', () => {
+    const nodes = toFlowNodes(input(), new Map(), new Map());
+    expect(nodes.find((n) => n.id === 'n1')?.data).toMatchObject({ traffic: null });
+  });
+
+  it("counts the calls that reached each card, and those that ended where they shouldn't", () => {
+    const nodes = toFlowNodes(input({ traffic: seededFunnel }), new Map(), new Map());
+    const traffic = (id: string) => nodes.find((n) => n.id === id)?.data;
+
+    expect(traffic('n1')).toMatchObject({ traffic: { calls: 12, endedHere: 1 } });
+    expect(traffic('n2')).toMatchObject({ traffic: { calls: 11, endedHere: 0 } });
+    expect(traffic('n3')).toMatchObject({ traffic: { calls: 11, endedHere: 6 } });
+    // confirm ends the call, so calls ending there aren't stranded.
+    expect(traffic('n4')).toMatchObject({ traffic: { calls: 5, endedHere: 0 } });
+  });
+
+  it('builds a new card object when its traffic changes', () => {
+    const cache: FlowNodeCache = new Map();
+    const before = toFlowNodes(input(), new Map(), cache);
+    const after = toFlowNodes(input({ traffic: seededFunnel }), new Map(), cache);
+    expect(after[1]).not.toBe(before[1]);
+  });
 });
 
 describe('toFlowEdges', () => {
@@ -117,5 +143,31 @@ describe('toFlowEdges', () => {
     expect(
       toFlowEdges(broken, nodeIds, null, []).some((e) => e.source === 'n1' && e.target !== 'n1'),
     ).toBe(false);
+  });
+
+  it("carries each edge's call count and share with the overlay on", () => {
+    const edges = toFlowEdges(graph, nodeIds, null, [], seededFunnel);
+    expect(edges.map((e) => e.data?.traffic)).toEqual([
+      { count: 12, share: 1 },
+      { count: 11, share: 11 / 12 },
+      { count: 11, share: 11 / 12 },
+      { count: 5, share: 5 / 12 },
+      { count: 5, share: 5 / 12 },
+    ]);
+  });
+
+  it('counts an edge no call took as zero', () => {
+    const funnel = {
+      ...seededFunnel,
+      steps: { 'greeting → collect_details': 11, 'collect_details → offer_times': 11 },
+    };
+    const edges = toFlowEdges(graph, nodeIds, null, [], funnel);
+    expect(edges[3].data?.traffic).toEqual({ count: 0, share: 0 });
+  });
+
+  it('widens edges with their share of calls', () => {
+    expect(edgeWidth(null)).toBe(2);
+    expect(edgeWidth({ count: 0, share: 0 })).toBe(2);
+    expect(edgeWidth({ count: 12, share: 1 })).toBe(10);
   });
 });

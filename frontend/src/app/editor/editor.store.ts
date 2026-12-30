@@ -34,10 +34,13 @@ export interface EditorState {
   marks: Issue[];
   // The node a live test call is in.
   activeNode: string | null;
+  // Whether the canvas shows production call traffic.
+  showCalls: boolean;
 
   load: (agentId: string, graph: Graph, layout: Layout, issues: Issue[]) => void;
   // The node a live test call is in, or null when no call runs.
   setActiveNode: (name: string | null) => void;
+  setShowCalls: (show: boolean) => void;
   // The latest issues for the current graph; marks whose issue is gone are cleared.
   setIssues: (issues: Issue[]) => void;
   // Marks the error issues' nodes and edges, after a refused Save or call; warnings never mark.
@@ -117,6 +120,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     issues: [],
     marks: [],
     activeNode: null,
+    showCalls: false,
 
     load: (agentId, graph, layout, issues) =>
       set({
@@ -128,6 +132,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         issues,
         marks: [],
         activeNode: null,
+        showCalls: false,
       }),
 
     setGraph: (graph) => {
@@ -157,6 +162,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     },
 
     setActiveNode: (name) => set({ activeNode: name }),
+    setShowCalls: (show) => set({ showCalls: show }),
 
     setIssues: (issues) => {
       const reported = new Set(issues.map(issueKey));

@@ -80,6 +80,19 @@ They aren't nodes of the agent. Start is drawn from `initial_node`, and one shar
 - **`Canvas readOnly`** turns off dragging, connecting, deleting and "Add node" while a call runs. Panning, zooming and selecting still work. The page sets it from the call panel's `onRunningChange`.
 - **The call panel takes the side panel's place** while it's open ([voice-runtime.md](voice-runtime.md), "The editor's call panel").
 
+## The calls overlay
+
+"Show calls", at the canvas's top right (`CallsOverlayControl`, in `app/editor/calls-overlay.tsx`), draws production call traffic on the canvas from the funnel ([calls.md](calls.md)).
+
+- **`showCalls`** in the store turns it on; it's off when an agent is loaded. While it's off, nothing is fetched.
+- **It counts one saved version at a time**: the current one, which callers reach, or the one before it, picked with two buttons (the second shows only when there are two versions). It fetches `GET /agents/{id}/funnel?version=` through `useFunnelQuery` in `app/calls/`. A version with no calls draws nothing, and the caption says so.
+- **The draft is what's drawn**, so the counts land by node name: a node or edge the counted version didn't have shows 0.
+- **The mapping is pure**, in `graph-to-flow.ts`, with the funnel as `traffic` in `FlowInput`:
+  - each card gets `traffic: { calls, endedHere }`: calls that reached it, and calls that ended in it when it isn't an end node;
+  - each edge gets `traffic: { count, share }`: Start the calls, an edge between cards its step (`"a → b"`, so two edges between the same nodes share one count), an end node's edge to End the calls that ended there.
+- **The look:** a card shows "N calls"; a card where calls ended without reaching an end node gets an amber border and "N ended here" (`STRANDED_COLOR`; red marks, the green live node and the indigo selection win over it). An edge's label leads with its count and its stroke grows from 2 to 10 px with its share; an edge no call took is faded and dashed. Arrowheads are sized against the stroke, so they look the same on every edge.
+- **The Start and End edges use `LabelledEdge` too**, as type `marker`, so they show counts; clicks and deletes still treat only `labelled` edges as graph edges.
+
 ## The strip and scenarios
 
 The strip under the canvas (`Strip`, in `app/editor/strip.tsx`) is tabs over a short panel that folds away. The page passes the tabs: **Issues** (`IssuesSummary` as the label, `IssuesList` as the content) and **Scenarios** (`ScenariosPanel` from `app/scenarios/`).

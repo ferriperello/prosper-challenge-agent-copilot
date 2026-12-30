@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { callsHandlers } from 'app/calls/calls.mock';
 import type { AgentDetail, AgentGraph, IssueModel, ToolInfo } from 'client/types.gen';
 import { HttpResponse, http } from 'msw';
 import { renderApp } from 'tests/render-app';
@@ -170,5 +171,49 @@ describe('editor', () => {
     const { selection, nodeIds } = useEditorStore.getState();
     expect(selection).toEqual({ kind: 'edge', source: nodeIds[1], function: '' });
     expect(await screen.findByRole('textbox', { name: 'Function' })).toHaveValue('');
+  });
+});
+
+describe('calls overlay', () => {
+  it("shows the current version's traffic on cards and edges", async () => {
+    server.use(...callsHandlers());
+    const user = userEvent.setup();
+    renderApp('/agents/scheduler');
+
+    await user.click(await screen.findByLabelText('Show calls'));
+
+    expect(await screen.findByText('12 calls on v1')).toBeInTheDocument();
+    expect(screen.getByText('6 ended here')).toBeInTheDocument();
+    expect(screen.getByText('5 calls')).toBeInTheDocument();
+    // A single saved version leaves nothing to compare with.
+    expect(screen.queryByRole('button', { name: /previous/ })).not.toBeInTheDocument();
+  });
+
+  it('switches between the current version and the previous one', async () => {
+    server.use(
+      http.get(`${api}/agents/scheduler`, () => HttpResponse.json({ ...detail, versions: [1, 2] })),
+      ...callsHandlers(),
+    );
+    const user = userEvent.setup();
+    renderApp('/agents/scheduler');
+
+    await user.click(await screen.findByLabelText('Show calls'));
+    expect(await screen.findByText('No calls on v2 yet')).toBeInTheDocument();
+    expect(screen.queryByText('6 ended here')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'v1 · previous' }));
+    expect(await screen.findByText('12 calls on v1')).toBeInTheDocument();
+    expect(screen.getByText('6 ended here')).toBeInTheDocument();
+  });
+
+  it('hides the traffic when switched off', async () => {
+    server.use(...callsHandlers());
+    const user = userEvent.setup();
+    renderApp('/agents/scheduler');
+
+    await user.click(await screen.findByLabelText('Show calls'));
+    await screen.findByText('6 ended here');
+    await user.click(screen.getByLabelText('Show calls'));
+    expect(screen.queryByText('6 ended here')).not.toBeInTheDocument();
   });
 });

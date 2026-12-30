@@ -15,6 +15,7 @@ import {
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { CallsOverlayControl, useCallTraffic } from './calls-overlay';
 import { useEditorStore } from './editor.store';
 import { END, nodesOf, START } from './editor.types';
 import {
@@ -30,14 +31,23 @@ import { NodeCard } from './node-card';
 
 // Defined once, outside the component: React Flow warns when these objects change.
 const nodeTypes = { card: NodeCard, marker: MarkerNodeView };
-const edgeTypes = { labelled: LabelledEdge };
+const edgeTypes = { labelled: LabelledEdge, marker: LabelledEdge };
 
 const isMarker = (id: string) => id === START || id === END;
 
 // The React Flow canvas. It draws what the store holds and turns every gesture into a
 // store action: React Flow never owns the graph. Read-only, it still pans, zooms and
-// selects, but nothing moves, connects, is added or is deleted.
-export function Canvas({ readOnly = false }: { readOnly?: boolean }) {
+// selects, but nothing moves, connects, is added or is deleted. `versions` are the
+// agent's saved versions, which the calls overlay counts.
+export function Canvas({
+  agentId,
+  versions,
+  readOnly = false,
+}: {
+  agentId: string;
+  versions: number[];
+  readOnly?: boolean;
+}) {
   // `useShallow` re-renders only when one of these values changes, not on every store update.
   const { graph, nodeIds, layout, selection, marks, activeNode } = useEditorStore(
     useShallow((s) => ({
@@ -50,6 +60,8 @@ export function Canvas({ readOnly = false }: { readOnly?: boolean }) {
     })),
   );
   const actions = useEditorStore.getState();
+  const calls = useCallTraffic(agentId, versions);
+  const { traffic } = calls;
 
   // React Flow measures each node; a node object passed without its size is hidden until
   // measured again, so sizes are kept here and passed back in.
@@ -57,12 +69,17 @@ export function Canvas({ readOnly = false }: { readOnly?: boolean }) {
   const cache = useRef<FlowNodeCache>(new Map()).current;
 
   const nodes = useMemo(
-    () => toFlowNodes({ graph, nodeIds, layout, selection, marks, activeNode }, measured, cache),
-    [graph, nodeIds, layout, selection, marks, activeNode, measured, cache],
+    () =>
+      toFlowNodes(
+        { graph, nodeIds, layout, selection, marks, activeNode, traffic },
+        measured,
+        cache,
+      ),
+    [graph, nodeIds, layout, selection, marks, activeNode, traffic, measured, cache],
   );
   const edges = useMemo(
-    () => toFlowEdges(graph, nodeIds, selection, marks),
-    [graph, nodeIds, selection, marks],
+    () => toFlowEdges(graph, nodeIds, selection, marks, traffic),
+    [graph, nodeIds, selection, marks, traffic],
   );
 
   const onNodesChange = useCallback(
@@ -141,6 +158,9 @@ export function Canvas({ readOnly = false }: { readOnly?: boolean }) {
           <AddNodeButton />
         </Panel>
       )}
+      <Panel position="top-right">
+        <CallsOverlayControl {...calls} />
+      </Panel>
     </ReactFlow>
   );
 }

@@ -1,16 +1,28 @@
 import { Box } from '@mui/material';
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getBezierPath } from '@xyflow/react';
 import { memo } from 'react';
-import { EDGE_COLOR, EDGE_MARKED_COLOR, EDGE_SELECTED_COLOR } from './graph-to-flow';
+import {
+  EDGE_COLOR,
+  EDGE_MARKED_COLOR,
+  EDGE_SELECTED_COLOR,
+  type EdgeTraffic,
+  edgeWidth,
+} from './graph-to-flow';
 
 // An edge with its condition as a small HTML label, wrapped to two lines, so long
-// descriptions stay readable instead of running across the canvas.
+// descriptions stay readable instead of running across the canvas. With the calls
+// overlay on, the label leads with the edge's call count, the stroke grows with its
+// share of calls, and an edge no call took is faded and dashed. The Start and End
+// edges use it too, with no condition.
 export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
   const [path, labelX, labelY] = getBezierPath(props);
   const { label, selected, markerEnd, style, data } = props;
   // A mark from a refused Save wins over the selection, so the error stays visible.
   const marked = Boolean(data?.marked);
+  const traffic = (data?.traffic as EdgeTraffic | null | undefined) ?? null;
+  const unused = traffic?.count === 0;
   const stroke = marked ? EDGE_MARKED_COLOR : selected ? EDGE_SELECTED_COLOR : EDGE_COLOR;
+  const width = edgeWidth(traffic);
   return (
     <>
       <BaseEdge
@@ -19,10 +31,12 @@ export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
         style={{
           ...style,
           stroke,
-          strokeWidth: selected || marked ? 2.5 : 2,
+          strokeWidth: traffic ? width : selected || marked ? 2.5 : 2,
+          opacity: unused ? 0.4 : 1,
+          strokeDasharray: unused ? '6 4' : undefined,
         }}
       />
-      {label && (
+      {(label || traffic) && (
         <EdgeLabelRenderer>
           <Box
             className="nodrag nopan"
@@ -40,12 +54,19 @@ export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
               border: marked ? 2 : 1,
               borderColor: marked ? 'error.main' : selected ? 'primary.main' : 'divider',
               borderRadius: 1,
+              opacity: unused ? 0.6 : 1,
               display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
             }}
           >
+            {traffic && (
+              <Box component="strong" sx={{ color: 'text.primary' }}>
+                {traffic.count}
+                {label ? ' · ' : ''}
+              </Box>
+            )}
             {label}
           </Box>
         </EdgeLabelRenderer>
