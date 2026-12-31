@@ -51,7 +51,7 @@ class AgentStore:
     def create_agent(self, name: str, graph: dict) -> str:
         """Create an agent whose draft is `graph`; returns its new id."""
         # The id is a slug of the name, made unique with a number, and never changes.
-        base = _slug(name) or "agent"
+        base = slug(name) or "agent"
         agent_id, number = base, 1
         while (self._agents / agent_id).exists():
             number += 1
@@ -100,7 +100,7 @@ class AgentStore:
         return read_json(path)
 
 
-def _slug(name: str) -> str:
+def slug(name: str) -> str:
     """"Clínica Sant Joan" -> "clinica-sant-joan"."""
     # NFKD splits an accented letter into the letter plus the accent, and the
     # ASCII encode with "ignore" then drops the accent.

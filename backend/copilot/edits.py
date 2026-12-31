@@ -62,7 +62,7 @@ class NewNode(Strict):
 
 
 class WriteGraph(Strict):
-    """Replace the whole graph, such as when building an agent from nothing."""
+    """Replace the whole graph. Only for building an agent that has no nodes yet; otherwise use the smaller edits."""
 
     op: Literal["write_graph"] = "write_graph"
     graph: AgentGraph

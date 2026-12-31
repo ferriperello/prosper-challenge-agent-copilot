@@ -11,7 +11,7 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .agents import AGENT_ID, agent_folder
+from .agents import AGENT_ID, agent_folder, slug
 from .files import read_json, write_json
 
 
@@ -36,6 +36,18 @@ class ScenarioStore:
             return []
         # A scenario's id is its file name, so the file can't disagree with it.
         return [{**read_json(p), "id": p.stem} for p in sorted(folder.glob("*.json"))]
+
+    def save_scenario(self, agent_id: str, scenario: dict) -> str:
+        """Store a scenario under an id made from its name, unique among the agent's; returns the id."""
+        folder = agent_folder(self._agents, agent_id) / "scenarios"
+        base = slug(scenario.get("name", "")) or "scenario"
+        scenario_id, number = base, 1
+        while (folder / f"{scenario_id}.json").exists():
+            number += 1
+            scenario_id = f"{base}-{number}"
+        # The id is the file name, so it isn't stored inside.
+        write_json(folder / f"{scenario_id}.json", {k: v for k, v in scenario.items() if k != "id"})
+        return scenario_id
 
     def delete_scenario(self, agent_id: str, scenario_id: str) -> None:
         self._scenario_file(agent_id, scenario_id).unlink()

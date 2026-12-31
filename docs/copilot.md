@@ -1,6 +1,66 @@
 # The Copilot
 
-The Agent Copilot changes an agent the way a coding agent changes code: small, exact edits by name, each validated, on a copy of the agent apart from your draft, and reviewed as a diff. Its code is in `backend/copilot/`.
+The Agent Copilot changes an agent the way a coding agent changes code: small, exact edits by name, each validated, on a copy of the agent apart from your draft, and reviewed as a diff with the scenarios that prove it. Its code is in `backend/copilot/`; its routes are in `backend/api/copilot_routes.py` ([api.md](api.md)).
+
+## A round
+
+You send a message; the Copilot answers it in a **round**, which runs as a background task (`CopilotService.send`), so closing the tab doesn't stop it. `run_round` (`copilot/loop.py`) is our own loop on the `openai` SDK's Responses API:
+
+1. Send the instructions (`copilot/prompt.md`), the conversation's items, and the tool schemas.
+2. Stream the response: text is published as it's written.
+3. Run each function call it made through `CopilotTools.call`, and append the result.
+4. Repeat until it answers without calling a tool.
+
+- **`store=False`.** OpenAI keeps no conversation state between requests. The model's items (its encrypted reasoning, tool calls and results) are kept in the conversation's `items` and sent back on every step, with `include=["reasoning.encrypted_content"]`, so it reasons across the round. Everything the Copilot reads is still sent to OpenAI to be processed; what it reads of calls and flagged issues is redacted first ([calls.md](calls.md), "Redaction").
+- **At most 40 tool steps** (`MAX_STEPS`). At the limit, one last request with `tool_choice="none"` asks for a summary of where it stopped.
+- **A tool mistake is a result, not a crash.** An unknown tool, wrong arguments, a refused edit or an unknown id comes back as `{"error": ...}` for the Copilot to fix. A failed model request ends the round with `status: "error"`.
+- **The conversation is saved after every step**, so a reload shows the finished steps of a running round.
+- **The model** is `COPILOT_MODEL` in `backend/.env`, `gpt-5.5` by default; it shares the OpenAI client with the scenario runner.
+
+## Its tools
+
+`CopilotTools` (`copilot/tools.py`) holds every tool's JSON schema and handler, for one round.
+
+| Tool | Does |
+|---|---|
+| `get_graph` | The proposal's graph, or the draft's when there's no proposal, with its issues. |
+| `list_tools` | The tool catalog, as `GET /tools` lists it. The Copilot can't add tools; when a fix needs one, it says so. |
+| `call_stats` | The funnel over production calls ([calls.md](calls.md)). |
+| `list_calls` | Production calls, newest first: nodes, how each ended, tools and statuses. No free text. |
+| `read_call` | One call's transcript, redacted. |
+| `list_feedback` | Flagged issues, redacted, with `addressed` when an accepted proposal fixed one. |
+| the nine edits | The edits below ([Edits](#edits)), each a tool named by its `op`, on the proposal; each answers with the graph's issues. |
+| `list_scenarios` | The agent's scenarios and the proposal's, with the proposal's latest results. |
+| `write_scenario` | Adds a scenario to the proposal, or replaces the proposal's scenario with the same name. |
+| `run_scenarios` | Runs scenarios (all, or `ids`) on the proposal's graph or the draft's (`on`), each 3 times; refused while the graph has errors. Results on the proposal are kept in it. Each result is short: the score, each failure once, and one failed transcript. |
+| `propose` | Marks the proposal ready with a `summary` and the flagged issues it `addresses`. |
+
+Schemas are generated from the pydantic models, with every `$ref` inlined. Strict mode is off, since the graph models allow extra keys.
+
+Two rules in the prompt shape what the user reviews:
+- **Small edits.** On an agent that already has nodes, the Copilot never uses `write_graph`: it changes only what the evidence points at, one problem at a time, so the diff stays readable.
+- **Missing tools go to the developers.** When something can't be built because the catalog lacks a tool, the summary and the last reply both end with a **For the developers** note the user can forward as is: a suggested tool name, what it does, its inputs and outputs, and the node that would call it.
+
+## The proposal
+
+The Copilot's change, apart from your draft (`Proposal`, in `copilot/conversation.py`):
+- **Created on the round's first change**, an edit or a scenario, from the draft as it was then (`base`), and kept across rounds until you accept or discard it.
+- **Holds** the edited `graph`, its `renames`, the `scenarios` the Copilot wrote, their latest `results`, the `summary`, and the flagged issues it `addresses`. The API adds its `diff` and `issues`.
+- **Accept** saves the graph as the draft, the new scenarios to the agent, and marks each addressed issue (`addressed: {at, conversation, summary}`). It's refused if the draft changed since `base`, so your edits are never overwritten; discard and ask again.
+- **Discard** drops it, scenarios included.
+- **New conversation** keeps the old conversation file, with any proposal in it.
+- Proposal runs call with `target: "proposal"`; text calls aren't written to the call log, so they never reach production data.
+
+## The live feed
+
+Every step of a round is an `Event` (`copilot/events.py`) with an id that increases per agent: `text` (a piece of the reply), `tool_call`, `tool_result`, `edit` (the proposal's diff and issues), `scenario_progress`, `proposal_ready`, then `round_done` or `error`.
+
+- **Events live in memory, for the latest round only** (`RoundFeed`). `GET /agents/{id}/copilot/events` replays them after the browser's last id, then follows until the round ends. After the round, the conversation file is the record.
+- **A restart stops a running round.** Its events are gone, and the conversation reads `status: "error"`.
+
+## Sample guidelines
+
+`docs/samples/physio-clinic-guidelines.md` is a brief from a made-up physiotherapy clinic, for building an agent from nothing. One guideline (checking insurance coverage) needs a tool the catalog doesn't have, so a good build leaves it out and says so.
 
 ## Edits
 
@@ -43,4 +103,7 @@ An edit is a pydantic model in `copilot/edits.py`; `apply(graph, edit)` returns 
 
 ## Tests
 
-`backend/tests/test_copilot.py`, on the seeded scheduler: each edit and its refusals, a node with two task messages, the working copy's issues, the fix for calls that never reach `confirm` as one `edit_text` that changes one field, and the diff across renames.
+- `test_copilot.py`, on the seeded scheduler: each edit and its refusals, a node with two task messages, the working copy's issues, the fix for calls that never reach `confirm` as one `edit_text` that changes one field, and the diff across renames.
+- `test_copilot_round.py`: whole rounds on a scripted model, the items sent back, the step limit, failures, the proposal's lifecycle, and the tools on their own. The OpenAI client is a `MagicMock` whose responses are built from the SDK's own types (`copilot_script.py`); `root` and `deps` (the whole seed, and a runner whose runs pass) are in `conftest.py`.
+- `test_copilot_api.py`: the routes, the event stream and its resume. `test_copilot_feed.py`: the feed and the stores. `test_redact.py`: redaction on every generated call.
+- `test_copilot_live.py`, only with `make test-live`: the two jobs on the real API. Iteration: "what's wrong with the calls?" on the scheduler ends with a proposal that changes `offer_times`, a new scenario passing and the booking scenario still passing, made without `write_graph`. Building: the sample guidelines on a new agent end with a proposal without errors, its scenarios passing, insurance named in the summary, and a **For the developers** note in the summary and the last reply. They take minutes and cost money; `-s` prints what the Copilot said and did.

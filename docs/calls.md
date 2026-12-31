@@ -41,5 +41,13 @@ A flagged issue is a report about an agent from someone who uses it, like a supp
 | `text` | the report, in the reporter's words |
 | `call_id` | the call it's about, when it's about one |
 
-- **Read only**: only the seed writes them. There's no status yet; whether fixing one marks it, and when, is decided with the Copilot's proposals.
+- **Written by the seed, marked by the Copilot.** When you accept a Copilot proposal that names an issue as one it fixes, the issue gets `addressed: {at, conversation, summary}`. That means fixed in the draft; callers get it after Save version, which writes nothing on issues. The Copilot sees the mark and leaves the issue alone.
 - **The seed has three**: calls that never wrap up after booking (the funnel shows it too), a reschedule that left the caller booked twice (only the transcript shows it), and a new requirement, asking for the date of birth.
+
+## Redaction
+
+The Copilot sends what it reads to OpenAI, so its read tools hand it redacted copies (`calls/redact.py`). Stored records keep everything: the clinic needs the real name on a booking.
+
+- **Names a record gives away:** every function argument whose key contains `name` (`full_name` in `book_slot`, `find_booking`, `cancel_booking`, and in edges such as `record_details`). Each name, and each of its words longer than two letters, is replaced throughout the record by `[NAME_1]`, `[NAME_2]`… numbered per record. Whole names match before their words, so a name the agent got wrong stays visibly different from the caller's.
+- **Patterns in free text:** phone numbers (seven digits or more), emails, and dates with a year, which look like dates of birth ("June 12th, 1990", "12/06/1990"). Only in what the caller and agent say and in flagged issues; slot ids in tool calls are dates too, and the Copilot needs them.
+- ***What it misses:*** what speech-to-text writes out in words ("June twelfth, nineteen ninety", "six five five…"), a name said but never passed to a function, and health details. A test pins the first. A local entity detector would catch more; nothing here keeps the text from OpenAI during the call itself.

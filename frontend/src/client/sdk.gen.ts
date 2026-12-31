@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAgentData, CreateAgentErrors, CreateAgentResponses, DeleteScenarioData, DeleteScenarioErrors, DeleteScenarioResponses, GetAgentData, GetAgentErrors, GetAgentResponses, GetCallData, GetCallErrors, GetCallResponses, GetFunnelData, GetFunnelErrors, GetFunnelResponses, GetRunData, GetRunErrors, GetRunResponses, ListAgentsData, ListAgentsResponses, ListCallsData, ListCallsErrors, ListCallsResponses, ListFeedbackData, ListFeedbackErrors, ListFeedbackResponses, ListScenariosData, ListScenariosErrors, ListScenariosResponses, ListToolsData, ListToolsResponses, SaveDraftData, SaveDraftErrors, SaveDraftResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, StartRunData, StartRunErrors, StartRunResponses, ValidateGraphData, ValidateGraphErrors, ValidateGraphResponses } from './types.gen';
+import type { AcceptProposalData, AcceptProposalErrors, AcceptProposalResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, DeleteScenarioData, DeleteScenarioErrors, DeleteScenarioResponses, DiscardProposalData, DiscardProposalErrors, DiscardProposalResponses, FollowEventsData, FollowEventsErrors, FollowEventsResponses, GetAgentData, GetAgentErrors, GetAgentResponses, GetCallData, GetCallErrors, GetCallResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetFunnelData, GetFunnelErrors, GetFunnelResponses, GetRunData, GetRunErrors, GetRunResponses, ListAgentsData, ListAgentsResponses, ListCallsData, ListCallsErrors, ListCallsResponses, ListFeedbackData, ListFeedbackErrors, ListFeedbackResponses, ListScenariosData, ListScenariosErrors, ListScenariosResponses, ListToolsData, ListToolsResponses, NewConversationData, NewConversationErrors, NewConversationResponses, SaveDraftData, SaveDraftErrors, SaveDraftResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, SendMessageData, SendMessageErrors, SendMessageResponses, StartRunData, StartRunErrors, StartRunResponses, ValidateGraphData, ValidateGraphErrors, ValidateGraphResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -134,3 +134,47 @@ export const getFunnel = <ThrowOnError extends boolean = false>(options: Options
  * List Feedback
  */
 export const listFeedback = <ThrowOnError extends boolean = false>(options: Options<ListFeedbackData, ThrowOnError>): RequestResult<ListFeedbackResponses, ListFeedbackErrors, ThrowOnError> => (options.client ?? client).get<ListFeedbackResponses, ListFeedbackErrors, ThrowOnError>({ url: '/agents/{agent_id}/feedback', ...options });
+
+/**
+ * Get Conversation
+ */
+export const getConversation = <ThrowOnError extends boolean = false>(options: Options<GetConversationData, ThrowOnError>): RequestResult<GetConversationResponses, GetConversationErrors, ThrowOnError> => (options.client ?? client).get<GetConversationResponses, GetConversationErrors, ThrowOnError>({ url: '/agents/{agent_id}/copilot', ...options });
+
+/**
+ * Send Message
+ *
+ * Start a round on your message; follow it on the events route.
+ */
+export const sendMessage = <ThrowOnError extends boolean = false>(options: Options<SendMessageData, ThrowOnError>): RequestResult<SendMessageResponses, SendMessageErrors, ThrowOnError> => (options.client ?? client).post<SendMessageResponses, SendMessageErrors, ThrowOnError>({
+    url: '/agents/{agent_id}/copilot/messages',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Follow Events
+ *
+ * Server-sent events of the latest round, from after the last id the browser has.
+ *
+ * Each event is `id`, `event` (its type) and `data` (JSON). The stream ends with the
+ * round; with no round in memory, it ends at once.
+ */
+export const followEvents = <ThrowOnError extends boolean = false>(options: Options<FollowEventsData, ThrowOnError>): RequestResult<FollowEventsResponses, FollowEventsErrors, ThrowOnError> => (options.client ?? client).get<FollowEventsResponses, FollowEventsErrors, ThrowOnError>({ url: '/agents/{agent_id}/copilot/events', ...options });
+
+/**
+ * Accept Proposal
+ */
+export const acceptProposal = <ThrowOnError extends boolean = false>(options: Options<AcceptProposalData, ThrowOnError>): RequestResult<AcceptProposalResponses, AcceptProposalErrors, ThrowOnError> => (options.client ?? client).post<AcceptProposalResponses, AcceptProposalErrors, ThrowOnError>({ url: '/agents/{agent_id}/copilot/accept', ...options });
+
+/**
+ * Discard Proposal
+ */
+export const discardProposal = <ThrowOnError extends boolean = false>(options: Options<DiscardProposalData, ThrowOnError>): RequestResult<DiscardProposalResponses, DiscardProposalErrors, ThrowOnError> => (options.client ?? client).post<DiscardProposalResponses, DiscardProposalErrors, ThrowOnError>({ url: '/agents/{agent_id}/copilot/discard', ...options });
+
+/**
+ * New Conversation
+ */
+export const newConversation = <ThrowOnError extends boolean = false>(options: Options<NewConversationData, ThrowOnError>): RequestResult<NewConversationResponses, NewConversationErrors, ThrowOnError> => (options.client ?? client).post<NewConversationResponses, NewConversationErrors, ThrowOnError>({ url: '/agents/{agent_id}/copilot/new', ...options });

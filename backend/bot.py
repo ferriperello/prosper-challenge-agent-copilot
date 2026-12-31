@@ -35,9 +35,11 @@ from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.workers.runner import WorkerRunner
 
 from api import create_call_router, create_router, create_scenario_router
+from api.copilot_routes import create_copilot_router
+from copilot import CopilotDeps, CopilotService, RoundFeed
 from runtime import CallCore, choose_agent
 from scenarios import CalendarSetup, ScenarioRunner
-from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore, seed_if_empty
+from storage import AgentStore, CallLog, ConversationStore, FeedbackStore, ScenarioStore, seed_if_empty
 from tools.scheduling import SlotCalendar, scheduling_tools
 
 # Load .env next to this file, so the bot runs the same from the repo root or backend/.
@@ -65,12 +67,23 @@ CALLS = CallLog(DATA)
 SCENARIOS = ScenarioStore(DATA)
 FEEDBACK = FeedbackStore(DATA)
 
+OPENAI = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
+
 # The simulated caller and the judge of scenario runs; their model is set in .env.
 RUNNER = ScenarioRunner(
     fresh_tools,
-    AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"]),
+    OPENAI,
     caller_model=os.environ.get("CALLER_MODEL", "gpt-5.4"),
     judge_model=os.environ.get("JUDGE_MODEL", "gpt-5.4-mini"),
+)
+
+# The Agent Copilot: its conversations, rounds and proposals; its model is set in .env.
+COPILOT = CopilotService(
+    CopilotDeps(agents=STORE, calls=CALLS, feedback=FEEDBACK, scenarios=SCENARIOS, runner=RUNNER, catalog=TOOLS),
+    ConversationStore(DATA),
+    RoundFeed(),
+    OPENAI,
+    model=os.environ.get("COPILOT_MODEL", "gpt-5.5"),
 )
 
 
@@ -180,4 +193,5 @@ if __name__ == "__main__":
     app.include_router(create_router(STORE, TOOLS))
     app.include_router(create_scenario_router(STORE, SCENARIOS, RUNNER, TOOLS.keys()))
     app.include_router(create_call_router(CALLS, FEEDBACK))
+    app.include_router(create_copilot_router(COPILOT))
     main()

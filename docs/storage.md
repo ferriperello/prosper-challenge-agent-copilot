@@ -12,7 +12,8 @@ backend/data/agents/<id>/
 ├── calls/<call id>.json one record per finished call
 ├── scenarios/<id>.json  the agent's test scenarios
 ├── runs/<run id>.json   every scenario run, with its results
-└── feedback/<id>.json   issues people flagged about the agent ([calls.md](calls.md))
+├── feedback/<id>.json   issues people flagged about the agent ([calls.md](calls.md))
+└── conversations/<id>.json  Copilot conversations, the newest being current ([copilot.md](copilot.md))
 ```
 
 - **Drafts and versions use the agent format** ([agent-format.md](agent-format.md)), so `AgentBuilder` loads them as they are.
@@ -25,7 +26,8 @@ backend/data/agents/<id>/
 
 - **An agent's id is a slug of its name when created:** "Prosper Scheduler" becomes `prosper-scheduler`, and a second one `prosper-scheduler-2`. The id never changes, even if the agent is renamed.
 - **Ids are lowercase letters, digits and dashes.** Any other id is treated as unknown, so a request can't point outside `backend/data/agents/`.
-- **Unknown ids and versions raise** `UnknownAgentError`, `UnknownVersionError`, `UnknownScenarioError`, `UnknownRunError` and `UnknownCallError`, all `LookupError`s. Scenario ids follow the agent id rules.
+- **Unknown ids and versions raise** `UnknownAgentError`, `UnknownVersionError`, `UnknownScenarioError`, `UnknownRunError`, `UnknownCallError` and `UnknownIssueError`, all `LookupError`s. Scenario and flagged issue ids follow the agent id rules.
+- **Accepting a Copilot proposal writes three stores:** the draft (`AgentStore.save_draft`), its new scenarios (`ScenarioStore.save_scenario`, which names a scenario's file after its name, made unique), and an `addressed` mark on the flagged issues it fixes (`FeedbackStore.mark_addressed`).
 
 ## Writes
 

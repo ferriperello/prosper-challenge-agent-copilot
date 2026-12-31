@@ -47,8 +47,8 @@ class CallRecord(BaseModel):
     # "generated" for the mocked production calls made by scripts/generate_calls.py.
     source: Optional[str] = None
     agent_id: str
-    target: Literal["draft", "latest"]
-    # The version a "latest" call ran, or a copy of the graph a "draft" call ran.
+    target: Literal["draft", "latest", "proposal"]
+    # The version a "latest" call ran, or a copy of the graph a "draft" or "proposal" call ran.
     version: Optional[int] = None
     graph: Optional[dict[str, Any]] = None
     started_at: str

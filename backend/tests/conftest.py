@@ -3,11 +3,18 @@
 # can ask for these fixtures by naming them as parameters.
 #
 
+from datetime import date
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
+from copilot import CopilotDeps
+from copilot_script import passing
+from scenarios import ScenarioRunner
+from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore, seed_if_empty
 from storage.files import read_json, write_json
+from tools.scheduling import SlotCalendar, scheduling_tools
 
 EXAMPLE_FLOW = Path(__file__).parent.parent / "example_flow.json"
 
@@ -25,3 +32,27 @@ def data(tmp_path) -> Path:
     write_json(folder / "agents" / "scheduler" / "draft.json", example)
     write_json(folder / "agents" / "scheduler" / "versions" / "1.json", example)
     return folder
+
+# ---- the Copilot's world: the whole seed, and its dependencies -------------------------
+
+
+@pytest.fixture
+def root(tmp_path) -> Path:
+    """A data folder holding the whole seed: the scheduler, its calls, scenarios and flagged issues."""
+    seed_if_empty(tmp_path, Path(__file__).parent.parent / "seed")
+    return tmp_path
+
+
+@pytest.fixture
+def deps(root):
+    """What the Copilot's tools use, over `root`, with a scenario runner whose runs all pass."""
+    runner = MagicMock(spec=ScenarioRunner)
+    runner.run = MagicMock(side_effect=passing)
+    return CopilotDeps(
+        agents=AgentStore(root),
+        calls=CallLog(root),
+        feedback=FeedbackStore(root),
+        scenarios=ScenarioStore(root),
+        runner=runner,
+        catalog=scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28))),
+    )

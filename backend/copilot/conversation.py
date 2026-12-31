@@ -1,0 +1,67 @@
+#
+# A conversation with the Copilot, as stored per agent: what was said, the tool
+# steps it took, and the open proposal. One conversation is current per agent;
+# "New conversation" keeps the old one on disk.
+#
+
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from api.models import AgentGraph
+
+from .diff import Renames
+
+
+class ToolStep(BaseModel):
+    """One tool call the Copilot made in a round, and what it got back."""
+
+    call_id: str
+    tool: str
+    arguments: dict[str, Any]
+    # What the Copilot read back: a result, the issues after an edit, or an error.
+    result: Any = None
+    error: str | None = None
+
+
+class Turn(BaseModel):
+    """One message in the conversation: yours, or the Copilot's with the steps before it."""
+
+    role: Literal["user", "assistant"]
+    text: str
+    steps: list[ToolStep] = []
+    at: str
+
+
+class Proposal(BaseModel):
+    """The Copilot's change, apart from your draft until you accept it.
+
+    Created from the draft at a round's first edit, and kept across rounds until it's
+    accepted or discarded.
+    """
+
+    base: AgentGraph
+    graph: AgentGraph
+    renames: Renames = Renames()
+    # The latest results of the scenarios run against `graph`, by scenario id.
+    results: dict[str, Any] = {}
+    summary: str | None = None
+    # Scenarios the Copilot wrote, part of the proposal like a pull request's tests:
+    # runs include them, Accept saves them to the agent, Discard drops them.
+    scenarios: list[dict[str, Any]] = []
+    # The flagged issues it addresses, named in `propose`; Accept marks each one addressed.
+    addresses: list[str] = []
+
+
+class Conversation(BaseModel):
+    id: str
+    agent_id: str
+    started_at: str
+    turns: list[Turn] = []
+    proposal: Proposal | None = None
+    # A round runs while the Copilot works on your last message.
+    status: Literal["idle", "running", "error"] = "idle"
+    # The model's own items, as the Responses API returns them (reasoning, tool calls and
+    # their results), sent back on every step so it keeps its train of thought. Kept here,
+    # with `store=False`, so OpenAI keeps no conversation state between requests.
+    items: list[dict[str, Any]] = []

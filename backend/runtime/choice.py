@@ -20,8 +20,9 @@ class AgentChoice:
     """The graph one call runs, and where it came from."""
 
     agent_id: str
-    target: Literal["draft", "latest"]
-    # The version number when `target` is "latest"; `None` for the draft.
+    # "proposal" is a Copilot proposal's graph, which only scenario runs test.
+    target: Literal["draft", "latest", "proposal"]
+    # The version number when `target` is "latest"; `None` otherwise.
     version: Optional[int]
     graph: dict
 

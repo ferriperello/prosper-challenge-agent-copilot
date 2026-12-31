@@ -5,6 +5,26 @@ export type ClientOptions = {
 };
 
 /**
+ * Addressed
+ *
+ * Written when you accept a Copilot proposal that names the issue as one it fixes.
+ */
+export type Addressed = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Conversation
+     */
+    conversation: string;
+    /**
+     * Summary
+     */
+    summary: string;
+};
+
+/**
  * AgentDetail
  */
 export type AgentDetail = {
@@ -135,7 +155,7 @@ export type CallRecord = {
     /**
      * Target
      */
-    target: 'draft' | 'latest';
+    target: 'draft' | 'latest' | 'proposal';
     /**
      * Version
      */
@@ -217,6 +237,33 @@ export type CallSummary = {
 };
 
 /**
+ * ConversationView
+ */
+export type ConversationView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Status
+     */
+    status: 'idle' | 'running' | 'error';
+    /**
+     * Turns
+     */
+    turns: Array<Turn>;
+    proposal: ProposalView | null;
+};
+
+/**
  * CreateAgentRequest
  */
 export type CreateAgentRequest = {
@@ -239,6 +286,32 @@ export type DraftUpdate = {
     layout?: {
         [key: string]: Position;
     } | null;
+};
+
+/**
+ * EdgeChange
+ */
+export type EdgeChange = {
+    /**
+     * Node
+     */
+    node: string;
+    /**
+     * Function
+     */
+    function: string;
+    /**
+     * Change
+     */
+    change: 'added' | 'removed' | 'changed';
+    /**
+     * Renamed From
+     */
+    renamed_from?: string | null;
+    /**
+     * Fields
+     */
+    fields?: Array<FieldChange>;
 };
 
 /**
@@ -318,6 +391,24 @@ export type Expectation = {
 };
 
 /**
+ * FieldChange
+ */
+export type FieldChange = {
+    /**
+     * Field
+     */
+    field: string;
+    /**
+     * Before
+     */
+    before?: unknown;
+    /**
+     * After
+     */
+    after?: unknown;
+};
+
+/**
  * FlaggedIssue
  *
  * One report about an agent, in the reporter's words.
@@ -343,6 +434,7 @@ export type FlaggedIssue = {
      * Call Id
      */
     call_id?: string | null;
+    addressed?: Addressed | null;
 };
 
 /**
@@ -416,6 +508,24 @@ export type Funnel = {
 };
 
 /**
+ * GraphDiff
+ */
+export type GraphDiff = {
+    /**
+     * Agent
+     */
+    agent?: Array<FieldChange>;
+    /**
+     * Nodes
+     */
+    nodes?: Array<NodeChange>;
+    /**
+     * Edges
+     */
+    edges?: Array<EdgeChange>;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -475,6 +585,38 @@ export type LastResult = {
      * Outcomes
      */
     outcomes: Array<string>;
+};
+
+/**
+ * MessageRequest
+ */
+export type MessageRequest = {
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * NodeChange
+ */
+export type NodeChange = {
+    /**
+     * Node
+     */
+    node: string;
+    /**
+     * Change
+     */
+    change: 'added' | 'removed' | 'changed';
+    /**
+     * Renamed From
+     */
+    renamed_from?: string | null;
+    /**
+     * Fields
+     */
+    fields?: Array<FieldChange>;
 };
 
 /**
@@ -556,6 +698,39 @@ export type Position = {
      * Y
      */
     y: number;
+};
+
+/**
+ * ProposalView
+ */
+export type ProposalView = {
+    base: AgentGraph;
+    graph: AgentGraph;
+    diff: GraphDiff;
+    /**
+     * Issues
+     */
+    issues: Array<IssueModel>;
+    /**
+     * Scenarios
+     */
+    scenarios: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Results
+     */
+    results: {
+        [key: string]: unknown;
+    };
+    /**
+     * Summary
+     */
+    summary: string | null;
+    /**
+     * Addresses
+     */
+    addresses: Array<string>;
 };
 
 /**
@@ -770,6 +945,60 @@ export type ToolInfo = {
      * Required
      */
     required: Array<string>;
+};
+
+/**
+ * ToolStep
+ *
+ * One tool call the Copilot made in a round, and what it got back.
+ */
+export type ToolStep = {
+    /**
+     * Call Id
+     */
+    call_id: string;
+    /**
+     * Tool
+     */
+    tool: string;
+    /**
+     * Arguments
+     */
+    arguments: {
+        [key: string]: unknown;
+    };
+    /**
+     * Result
+     */
+    result?: unknown;
+    /**
+     * Error
+     */
+    error?: string | null;
+};
+
+/**
+ * Turn
+ *
+ * One message in the conversation: yours, or the Copilot's with the steps before it.
+ */
+export type Turn = {
+    /**
+     * Role
+     */
+    role: 'user' | 'assistant';
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Steps
+     */
+    steps?: Array<ToolStep>;
+    /**
+     * At
+     */
+    at: string;
 };
 
 /**
@@ -1450,3 +1679,192 @@ export type ListFeedbackResponses = {
 };
 
 export type ListFeedbackResponse = ListFeedbackResponses[keyof ListFeedbackResponses];
+
+export type GetConversationData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/copilot';
+};
+
+export type GetConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetConversationError = GetConversationErrors[keyof GetConversationErrors];
+
+export type GetConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationView;
+};
+
+export type GetConversationResponse = GetConversationResponses[keyof GetConversationResponses];
+
+export type SendMessageData = {
+    body: MessageRequest;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/copilot/messages';
+};
+
+export type SendMessageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SendMessageError = SendMessageErrors[keyof SendMessageErrors];
+
+export type SendMessageResponses = {
+    /**
+     * Successful Response
+     */
+    202: ConversationView;
+};
+
+export type SendMessageResponse = SendMessageResponses[keyof SendMessageResponses];
+
+export type FollowEventsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Last-Event-Id
+         */
+        'last-event-id'?: string | null;
+    };
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: {
+        /**
+         * After
+         */
+        after?: number | null;
+    };
+    url: '/agents/{agent_id}/copilot/events';
+};
+
+export type FollowEventsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FollowEventsError = FollowEventsErrors[keyof FollowEventsErrors];
+
+export type FollowEventsResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type AcceptProposalData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/copilot/accept';
+};
+
+export type AcceptProposalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AcceptProposalError = AcceptProposalErrors[keyof AcceptProposalErrors];
+
+export type AcceptProposalResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationView;
+};
+
+export type AcceptProposalResponse = AcceptProposalResponses[keyof AcceptProposalResponses];
+
+export type DiscardProposalData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/copilot/discard';
+};
+
+export type DiscardProposalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DiscardProposalError = DiscardProposalErrors[keyof DiscardProposalErrors];
+
+export type DiscardProposalResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationView;
+};
+
+export type DiscardProposalResponse = DiscardProposalResponses[keyof DiscardProposalResponses];
+
+export type NewConversationData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agents/{agent_id}/copilot/new';
+};
+
+export type NewConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type NewConversationError = NewConversationErrors[keyof NewConversationErrors];
+
+export type NewConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationView;
+};
+
+export type NewConversationResponse = NewConversationResponses[keyof NewConversationResponses];

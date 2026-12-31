@@ -73,9 +73,9 @@ When a voice call ends, `bot.py` writes one record with `CallLog` ([storage.md](
 |---|---|
 | `id` | the call id, which sorts by time |
 | `source` | `"generated"` for the seeded calls made by a script ([calls.md](calls.md)); absent for real calls |
-| `agent_id`, `target` | what ran: `"draft"` or `"latest"` |
+| `agent_id`, `target` | what ran: `"draft"`, `"latest"`, or `"proposal"` (a Copilot proposal, in its scenario runs) |
 | `version` | the version number, when `target` is `"latest"` |
-| `graph` | a copy of the draft that ran, when `target` is `"draft"`: drafts change, versions don't |
+| `graph` | a copy of the graph that ran, when `target` is `"draft"` or `"proposal"`: those change, versions don't |
 | `started_at`, `ended_at` | UTC times, ISO 8601 |
 | `ended_by` | `"agent"` (an end node finished it), `"caller"` (the caller hung up) or `"turn_limit"` (a text call that never ended by itself). A voice call is `"agent"` when it stopped in an end node. Records written before this field have no `ended_by`. |
 | `nodes` | the node names visited, in order, starting with the initial node |
