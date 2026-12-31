@@ -94,7 +94,8 @@ A run tests the agent's draft against all its scenarios, or the ones named, thro
 
 - **The run stores the graph it tested**, so its result still makes sense after the draft changes.
 - **Progress is saved after every call**: `progress` holds `done` and `of` per scenario.
-- **Every run is kept** under `runs/`. A scenario's last result is taken from the newest run that tested it.
+- **Every run is kept** under `runs/`. A scenario's last result is taken from the newest run on the draft that tested it.
+- **The Copilot's runs are stored the same way** ([copilot.md](copilot.md)), so the editor opens them like any other. A run on its proposal has `target: "proposal"` and tested a graph that isn't the draft, so it never counts as a scenario's last result.
 - **`status: "error"` means the run itself broke**, not the agent. A call that breaks only marks that call as `error`.
 
 ## Seeded scenarios

@@ -50,6 +50,7 @@ The Copilot's change, apart from your draft (`Proposal`, in `copilot/conversatio
 - **Discard** drops it, scenarios included.
 - **New conversation** keeps the old conversation file, with any proposal in it.
 - Proposal runs call with `target: "proposal"`; text calls aren't written to the call log, so they never reach production data.
+- **Each `run_scenarios` is stored as a run** (`ScenarioStore`, like a run from the Scenarios tab), with progress saved after every call, and its id in the tool's result and in each `scenario_progress` event. The editor's chat opens it from there. A runner that breaks marks the stored run `error` and ends the round.
 
 ## The live feed
 

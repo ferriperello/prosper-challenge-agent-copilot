@@ -101,6 +101,20 @@ def test_the_list_shows_each_scenarios_latest_result(client):
     assert items["cancel"]["outcomes"] == ["passed", "failed", "passed"]
 
 
+
+def test_the_list_ignores_runs_on_the_copilots_proposal(client, data):
+    run = client.post("/agents/scheduler/runs", json={}).json()
+    finished(client, run["id"])
+    # A later run on a proposal's graph, as the Copilot stores it: booking failed there.
+    proposal_run = {**client.get(f"/agents/scheduler/runs/{run['id']}").json(), "target": "proposal"}
+    proposal_run["results"][0]["runs"] = [{"outcome": "failed"}] * 3
+    proposal_run["id"] = ScenarioStore(data).create_run("scheduler", proposal_run)
+
+    items = {i["scenario"]["id"]: i["last_result"] for i in client.get("/agents/scheduler/scenarios").json()}
+    assert items["booking"]["run_id"] == run["id"] and items["booking"]["passed"]
+    # It's still readable by id, for the Copilot's chat.
+    assert client.get(f"/agents/scheduler/runs/{proposal_run['id']}").json()["target"] == "proposal"
+
 def test_a_run_of_named_scenarios_only(client, runner):
     run = client.post("/agents/scheduler/runs", json={"scenario_ids": ["cancel"]}).json()
     finished(client, run["id"])

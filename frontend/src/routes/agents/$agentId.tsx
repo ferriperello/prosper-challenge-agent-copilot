@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useGetAgentSuspenseQuery } from 'app/agents';
 import { CallPanel } from 'app/call';
+import { CopilotButton, CopilotDock, useDockOpen } from 'app/copilot';
 import {
   Canvas,
   DraftSync,
@@ -66,6 +67,11 @@ function Editor({
   const [callRunning, setCallRunning] = useState(false);
   // The scenario result open in the right column, from one run.
   const [openResult, setOpenResult] = useState<{ runId: string; scenarioId: string } | null>(null);
+  const [copilotOpen, setCopilotOpen] = useDockOpen(agentId);
+  // A scenario result opens in the right column, unless a test call holds it until it's closed.
+  const openRun = (runId: string, scenarioId: string) => {
+    if (!calling) setOpenResult({ runId, scenarioId });
+  };
 
   const refreshAgent = () =>
     queryClient.invalidateQueries({ queryKey: getAgentQueryKey({ path: { agent_id: agentId } }) });
@@ -101,9 +107,20 @@ function Editor({
         </Stack>
       </Box>
       <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
+        {copilotOpen && (
+          <CopilotDock
+            agentId={agentId}
+            sync={sync}
+            onClose={() => setCopilotOpen(false)}
+            onOpenRun={openRun}
+          />
+        )}
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{ flex: 1, minHeight: 0 }}>
+          <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
             <Canvas key={agentId} agentId={agentId} versions={versions} readOnly={callRunning} />
+            {!copilotOpen && (
+              <CopilotButton agentId={agentId} onOpen={() => setCopilotOpen(true)} />
+            )}
           </Box>
           <Strip
             tabs={[
@@ -111,16 +128,7 @@ function Editor({
               {
                 id: 'scenarios',
                 label: 'Scenarios',
-                content: (
-                  <ScenariosPanel
-                    agentId={agentId}
-                    sync={sync}
-                    onOpen={(runId, scenarioId) => {
-                      // A test call keeps the right column until it's closed.
-                      if (!calling) setOpenResult({ runId, scenarioId });
-                    }}
-                  />
-                ),
+                content: <ScenariosPanel agentId={agentId} sync={sync} onOpen={openRun} />,
               },
             ]}
           />

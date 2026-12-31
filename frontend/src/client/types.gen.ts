@@ -840,7 +840,7 @@ export type ScenarioResult = {
 /**
  * ScenarioRun
  *
- * One run of some scenarios against a copy of the draft.
+ * One run of some scenarios against a copy of the draft, or of the Copilot's proposal.
  */
 export type ScenarioRun = {
     /**
@@ -850,7 +850,7 @@ export type ScenarioRun = {
     /**
      * Target
      */
-    target: 'draft';
+    target: 'draft' | 'proposal';
     /**
      * Graph
      */
@@ -1177,7 +1177,7 @@ export type ScenarioResultWritable = {
 /**
  * ScenarioRun
  *
- * One run of some scenarios against a copy of the draft.
+ * One run of some scenarios against a copy of the draft, or of the Copilot's proposal.
  */
 export type ScenarioRunWritable = {
     /**
@@ -1187,7 +1187,7 @@ export type ScenarioRunWritable = {
     /**
      * Target
      */
-    target: 'draft';
+    target: 'draft' | 'proposal';
     /**
      * Graph
      */

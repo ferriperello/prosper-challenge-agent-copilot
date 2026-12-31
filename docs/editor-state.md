@@ -103,6 +103,19 @@ The strip under the canvas (`Strip`, in `app/editor/strip.tsx`) is tabs over a s
 - **A scenario's score opens its result in the right column** (`ScenarioResultPanel`), in place of the side panel: a tab per call, the expectations with failures first (each with its `description`, reason and quote), then the transcript. It reuses the call panel's `SpeechLine` and `FunctionCallLine`. A test call keeps the right column; scores don't open while it's there.
 - **Deleting asks first**, since the scenario's file has no undo.
 
+## The Copilot dock
+
+The Copilot's column, left of the canvas (`app/copilot/`, [copilot.md](copilot.md) for the backend).
+
+- **Open or collapsed.** When an agent's conversation first loads, the dock opens if it has turns or a round runs, and stays collapsed for a fresh agent (`useDockOpen`). After that only you open or collapse it, so New conversation keeps it open. Collapsed, it's a floating button over the canvas, with a spinner while a round runs.
+- **The conversation is a query** (`GET /agents/{id}/copilot`). Sending (`useSendMessageMutation`) flushes the draft first, so the Copilot reads what the canvas shows; unlike a run, errors in the draft don't stop it. The answer, already `running`, goes into the query's cache.
+- **The live round comes from the events** (`useLiveRound`, `copilot-feed.ts`). The stored conversation gets the Copilot's turn only when the round ends, so while it's `running` the dock follows `GET .../copilot/events` with an `EventSource` from the round's first event, which the backend replays, and builds the turn with `applyEvent`, a pure reducer. An event it already has is ignored.
+- **The `EventSource` is closed by hand.** A browser's `EventSource` reconnects whenever a stream closes, and the backend closes it when the round ends. So it's closed on `round_done` and `error`, after which the conversation is fetched again and the live turn dropped. A drop mid-round (the browser's own `error` event, with no data) closes it too; the dock fetches the conversation and, if it still runs, follows again with `after` set to the last event's id. The backend's event named `error` and the browser's share the name: only the backend's carries data.
+- **Each tool step is a line in words** (`describeStep`, `step-label.ts`): "Read call c-07", "Edited text in `offer_times`". Clicking one shows the raw call with the call panel's `FunctionCallLine`. A result with `error` reads "(failed)".
+- **A scenario run shows progress, then each score.** A score opens the stored run in the right column, like a score in the Scenarios tab; `ScenarioResultPanel` says "On the Copilot's proposal" for those.
+- **The Copilot's text is markdown**, rendered with `react-markdown`.
+- **New agent from guidelines** is the New agent dialog's optional Guidelines field: it creates the agent, sends the guidelines as the Copilot's first message (`buildRequest`), then opens the editor, where the running conversation opens the dock.
+
 ## Colour scheme
 
 React Flow 13's stylesheet declares `color-scheme: light dark` and picks its canvas colours with `light-dark()`, so the canvas would follow the OS mode. The canvas sets `colorScheme: 'dark'`, so it's always dark under the white cards, with light edges (`EDGE_COLOR`) and a light End marker. React Flow 13 has no `colorMode` prop.
@@ -118,6 +131,8 @@ Fields write to the store as you type. The node name, edge function name, field 
 - `draft-sync.test.ts` covers autosave, flush, validation and Save, with fake timers and a mocked `DraftApi`.
 - `editor.test.tsx` renders the editor route with MSW. It needs handlers for the draft and validate routes, because the editor calls them on its own.
 - `app/scenarios/scenarios.test.tsx` covers the Scenarios tab and the result panel, with the handlers in `scenarios.mock.ts`: a started run answers `running`, and the first poll, 2 s later, answers `done`. Tests that wait for scores use a longer timeout.
+
+- `app/copilot/copilot.test.tsx` covers the live round's reducer, the step lines, and the dock on the editor route: open or collapsed, sending after the draft, following a round, catching up, following again after a drop, a score opening its run, and New conversation. Handlers are in `copilot.mock.ts`. jsdom has no `EventSource`, so `event-source.mock.ts` stubs it with a `vi.fn` that records each one opened; `emit` plays an event into it and `drop` drops it. `app/agents/agents.test.tsx` covers New agent from guidelines with the same stub.
 
 The test setup unmounts before it resets the MSW handlers: a closing editor sends its pending draft to the test's handlers.
 

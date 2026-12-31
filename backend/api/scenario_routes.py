@@ -126,10 +126,13 @@ def _chosen(stored: list[dict], ids: list[str] | None) -> list[Scenario]:
 
 
 def _latest_results(runs: list[dict]) -> dict[str, LastResult]:
-    """For each scenario id, how it did in the latest finished run that tested it."""
+    """For each scenario id, how it did in the latest finished run on the draft that tested it."""
     latest: dict[str, LastResult] = {}
-    # Runs are oldest first, so a later run overwrites an earlier one.
+    # Runs are oldest first, so a later run overwrites an earlier one. Runs on the
+    # Copilot's proposal tested a graph that isn't the draft, so they don't count.
     for run in runs:
+        if run.get("target") == "proposal":
+            continue
         for result in run.get("results", []):
             outcomes = [r["outcome"] for r in result["runs"]]
             latest[result["scenario"]["id"]] = LastResult(

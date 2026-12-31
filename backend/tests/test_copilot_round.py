@@ -246,6 +246,31 @@ def test_a_scenario_is_run_on_the_draft_to_reproduce_and_on_the_proposal_to_prov
     assert "caller-who-wants-to-move-an-appointment" in tools.conversation.proposal.results
 
 
+
+def test_a_copilot_run_is_stored_like_a_scenarios_tab_run(deps):
+    tools = tools_for(deps)
+    asyncio.run(tools.call("edit_text", FIX))
+    result = asyncio.run(tools.call("run_scenarios", {"ids": ["booking"]}))
+
+    run = deps.scenarios.get_run("scheduler", result["run_id"])
+    assert (run["target"], run["status"]) == ("proposal", "done")
+    assert MOVE_ON in prompt_of(run["graph"], "offer_times")
+    assert [(p["scenario_id"], p["done"], p["of"]) for p in run["progress"]] == [("booking", 3, 3)]
+    assert [r["passed"] for r in run["results"]] == [True]
+
+
+def test_a_copilot_run_that_breaks_is_stored_as_an_error(deps):
+    deps.runner.run.side_effect = RuntimeError("caller model unavailable")
+    tools = tools_for(deps)
+    asyncio.run(tools.call("edit_text", FIX))
+    # A broken runner is ours, not the Copilot's mistake: it ends the round.
+    with pytest.raises(RuntimeError):
+        asyncio.run(tools.call("run_scenarios", {"ids": ["booking"]}))
+
+    (run,) = [r for r in deps.scenarios.list_runs("scheduler") if r["target"] == "proposal"]
+    assert (run["status"], run["error"]) == ("error", "caller model unavailable")
+
+
 def test_scenarios_refuse_a_graph_with_errors(deps):
     tools = tools_for(deps)
     asyncio.run(tools.call("remove_node", {"node": "confirm"}))

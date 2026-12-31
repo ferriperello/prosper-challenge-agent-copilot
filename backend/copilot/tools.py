@@ -11,6 +11,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -336,26 +337,47 @@ class CopilotTools:
         chosen = [Scenario.model_validate(s) for s in every if ids is None or s["id"] in ids]
         if not chosen:
             raise ToolError(f"No scenario matches {ids}.")
-        choice = AgentChoice(self.agent_id, "proposal" if on == "proposal" else "draft", None, _dump(graph))
+        target = "proposal" if on == "proposal" else "draft"
+        choice = AgentChoice(self.agent_id, target, None, _dump(graph))
+        # Stored like a run from the Scenarios tab, so the editor can open it by id.
+        run = {
+            "target": target,
+            "graph": _dump(graph),
+            "started_at": _now(),
+            "status": "running",
+            "progress": [{"scenario_id": s.id, "name": s.name, "done": 0, "of": RUNS_PER_SCENARIO} for s in chosen],
+            "results": [],
+        }
+        run["id"] = self.deps.scenarios.create_run(self.agent_id, run)
 
-        async def one(scenario: Scenario):
-            done = 0
-
+        async def one(index: int, scenario: Scenario):
             async def run_done():
-                nonlocal done
-                done += 1
+                progress = run["progress"][index]
+                progress["done"] += 1
+                self.deps.scenarios.save_run(self.agent_id, run)
                 await self.publish(
-                    "scenario_progress", {"scenario_id": scenario.id, "done": done, "of": RUNS_PER_SCENARIO}
+                    "scenario_progress",
+                    {"run_id": run["id"], "scenario_id": scenario.id, "done": progress["done"], "of": progress["of"]},
                 )
 
             return await self.deps.runner.run(scenario, choice, run_done)
 
-        results = await asyncio.gather(*(one(s) for s in chosen))
+        try:
+            results = await asyncio.gather(*(one(i, s) for i, s in enumerate(chosen)))
+        # The stored run shows the failure instead of staying "running"; the round then
+        # sees the error as this tool's result.
+        except Exception as error:
+            run.update(status="error", error=str(error), ended_at=_now())
+            self.deps.scenarios.save_run(self.agent_id, run)
+            raise
+        run.update(status="done", results=[r.model_dump(mode="json") for r in results], ended_at=_now())
+        self.deps.scenarios.save_run(self.agent_id, run)
+
         summaries = [_summarise(r) for r in results]
         if on == "proposal" and proposal is not None:
             for summary in summaries:
                 proposal.results[summary["id"]] = summary
-        return {"on": on, "results": summaries}
+        return {"on": on, "run_id": run["id"], "results": summaries}
 
     async def propose(self, summary: str, addresses: list[str] | None = None) -> dict:
         proposal = self.conversation.proposal
@@ -434,3 +456,6 @@ def _summarise(result) -> dict:
         summary["failed_transcript"] = failed.record.model_dump(mode="json")["transcript"]
     return summary
 
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")

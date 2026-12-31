@@ -44,6 +44,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `frontend/src/app/editor/` | The editor: the Zustand store (the working copy of an agent), the React Flow canvas, the side panel, the calls overlay, and the sync that autosaves, validates and saves versions. |
 | `frontend/src/app/call/` | The test call panel: the Pipecat client, starting a call, the live transcript, and the active node. |
 | `frontend/src/app/scenarios/` | The Scenarios tab under the canvas (list, run, delete) and a scenario's result in the right column. |
+| `frontend/src/app/copilot/` | The Copilot dock: the conversation query and send, the live round from the event stream, the chat with steps in words and scenario scores, and the floating button. |
 | `frontend/src/app/calls/` | Production call data for the editor: the funnel query the calls overlay draws. |
 | `frontend/src/client/` | Generated API client. Never edit it; run `make client`. |
 | `frontend/src/shared-theme/` | The MUI theme. |
@@ -60,7 +61,7 @@ Read the doc that matches the work before changing that area.
 | [docs/agent-format.md](docs/agent-format.md) | change the agent JSON format, write an agent, or change how it is compiled |
 | [docs/calls.md](docs/calls.md) | read calls, change the funnel, flagged issues or redaction, or generate the seeded calls again |
 | [docs/copilot.md](docs/copilot.md) | change the Copilot: its loop, tools, prompt, conversations, proposal, live feed, edits, working copy or the graph diff |
-| [docs/editor-state.md](docs/editor-state.md) | change the editor's store, canvas, side panel or strip, the Scenarios tab, the calls overlay, how the graph maps to React Flow, or how autosave, validation and marks work |
+| [docs/editor-state.md](docs/editor-state.md) | change the editor's store, canvas, side panel or strip, the Scenarios tab, the calls overlay, the Copilot dock, how the graph maps to React Flow, or how autosave, validation and marks work |
 | [docs/scenarios.md](docs/scenarios.md) | write or run scenarios, change the caller, checks, judge or runs, run an agent in text, change how a bot turn or a text call ends, or write tests that call OpenAI |
 | [docs/storage.md](docs/storage.md) | read or write agents, versions, layouts, call records, scenarios, runs, flagged issues or Copilot conversations |
 | [docs/tools.md](docs/tools.md) | add or change a tool, change the calendar, or change how tools reach the builder |

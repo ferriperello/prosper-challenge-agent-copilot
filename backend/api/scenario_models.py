@@ -39,11 +39,13 @@ class ScenarioProgress(BaseModel):
 
 
 class ScenarioRun(BaseModel):
-    """One run of some scenarios against a copy of the draft."""
+    """One run of some scenarios against a copy of the draft, or of the Copilot's proposal."""
 
     id: str
-    target: Literal["draft"]
-    # The draft as it was when the run started; it may have changed since.
+    # "proposal" for the Copilot's runs on its proposal; the Copilot's runs on the draft
+    # are "draft" like the Scenarios tab's.
+    target: Literal["draft", "proposal"]
+    # The graph as it was when the run started; it may have changed since.
     graph: dict
     started_at: str
     ended_at: Optional[str] = None

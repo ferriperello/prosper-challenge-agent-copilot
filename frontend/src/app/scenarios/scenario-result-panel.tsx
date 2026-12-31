@@ -48,6 +48,11 @@ export function ScenarioResultPanel({
               calls passed
             </Typography>
           )}
+          {run?.target === 'proposal' && (
+            <Typography variant="caption" color="text.secondary">
+              On the Copilot's proposal
+            </Typography>
+          )}
         </Box>
         <IconButton size="small" aria-label="Close" onClick={onClose}>
           <CloseOutlined fontSize="small" />
