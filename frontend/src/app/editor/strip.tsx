@@ -10,7 +10,9 @@ export type StripTab = { id: string; label: ReactNode; content: ReactNode };
 // first time it's opened and kept after, so leaving a tab doesn't lose its state (a
 // running scenario run keeps polling), and a tab never opened fetches nothing.
 export function Strip({ tabs }: { tabs: StripTab[] }) {
-  const [active, setActive] = useState(tabs[0].id);
+  const [chosen, setActive] = useState(tabs[0].id);
+  // A tab can go away, such as Changes after a proposal is accepted: then the first shows.
+  const active = tabs.some((tab) => tab.id === chosen) ? chosen : tabs[0].id;
   const [opened, setOpened] = useState<string[]>([tabs[0].id]);
   const [open, setOpen] = useState(true);
 

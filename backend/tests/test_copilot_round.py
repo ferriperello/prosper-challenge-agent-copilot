@@ -257,6 +257,7 @@ def test_a_copilot_run_is_stored_like_a_scenarios_tab_run(deps):
     assert MOVE_ON in prompt_of(run["graph"], "offer_times")
     assert [(p["scenario_id"], p["done"], p["of"]) for p in run["progress"]] == [("booking", 3, 3)]
     assert [r["passed"] for r in run["results"]] == [True]
+    assert tools.conversation.proposal.results["booking"]["run_id"] == result["run_id"]
 
 
 def test_a_copilot_run_that_breaks_is_stored_as_an_error(deps):

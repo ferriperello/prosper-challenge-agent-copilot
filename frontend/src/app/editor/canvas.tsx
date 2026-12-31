@@ -17,7 +17,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { CallsOverlayControl, useCallTraffic } from './calls-overlay';
 import { useEditorStore } from './editor.store';
-import { END, nodesOf, START } from './editor.types';
+import {
+  type ChangeMarks,
+  END,
+  type Graph,
+  type Layout,
+  type NodeId,
+  nodesOf,
+  START,
+} from './editor.types';
 import {
   type FlowNode,
   type FlowNodeCache,
@@ -35,6 +43,15 @@ const edgeTypes = { labelled: LabelledEdge, marker: LabelledEdge };
 
 const isMarker = (id: string) => id === START || id === END;
 
+// A graph the canvas shows instead of the draft, such as a Copilot proposal under review:
+// with its own node ids and layout, and each node's and edge's change.
+export interface CanvasView {
+  graph: Graph;
+  nodeIds: NodeId[];
+  layout: Layout;
+  changes: ChangeMarks;
+}
+
 // The React Flow canvas. It draws what the store holds and turns every gesture into a
 // store action: React Flow never owns the graph. Read-only, it still pans, zooms and
 // selects, but nothing moves, connects, is added or is deleted. `versions` are the
@@ -43,13 +60,18 @@ export function Canvas({
   agentId,
   versions,
   readOnly = false,
+  view = null,
 }: {
   agentId: string;
   versions: number[];
   readOnly?: boolean;
+  // Shown instead of the draft; selection still goes through the store, by the view's ids.
+  view?: CanvasView | null;
 }) {
+  // While a proposal is open, the canvas and the side panel read a separate review graph
+  // (the proposal plus what it removed) instead of the draft, which never holds it.
   // `useShallow` re-renders only when one of these values changes, not on every store update.
-  const { graph, nodeIds, layout, selection, marks, activeNode } = useEditorStore(
+  const draft = useEditorStore(
     useShallow((s) => ({
       graph: s.graph,
       nodeIds: s.nodeIds,
@@ -59,9 +81,15 @@ export function Canvas({
       activeNode: s.activeNode,
     })),
   );
+  const { selection } = draft;
+  // A view has no marks, no live call and no traffic: those belong to the draft.
+  const { graph, nodeIds, layout } = view ?? draft;
+  const marks = view ? noMarks : draft.marks;
+  const activeNode = view ? null : draft.activeNode;
+  const changes = view?.changes ?? null;
   const actions = useEditorStore.getState();
   const calls = useCallTraffic(agentId, versions);
-  const { traffic } = calls;
+  const traffic = view ? null : calls.traffic;
 
   // React Flow measures each node; a node object passed without its size is hidden until
   // measured again, so sizes are kept here and passed back in.
@@ -71,15 +99,15 @@ export function Canvas({
   const nodes = useMemo(
     () =>
       toFlowNodes(
-        { graph, nodeIds, layout, selection, marks, activeNode, traffic },
+        { graph, nodeIds, layout, selection, marks, activeNode, traffic, changes },
         measured,
         cache,
       ),
-    [graph, nodeIds, layout, selection, marks, activeNode, traffic, measured, cache],
+    [graph, nodeIds, layout, selection, marks, activeNode, traffic, changes, measured, cache],
   );
   const edges = useMemo(
-    () => toFlowEdges(graph, nodeIds, selection, marks, traffic),
-    [graph, nodeIds, selection, marks, traffic],
+    () => toFlowEdges(graph, nodeIds, selection, marks, traffic, changes),
+    [graph, nodeIds, selection, marks, traffic, changes],
   );
 
   const onNodesChange = useCallback(
@@ -153,16 +181,40 @@ export function Canvas({
       <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#4b5563" />
       <Controls showInteractive={false} />
       <FollowActiveNode />
+      <FitWhenShown cards={view ? nodeIds.length : null} />
       {!readOnly && (
         <Panel position="top-left">
           <AddNodeButton />
         </Panel>
       )}
-      <Panel position="top-right">
-        <CallsOverlayControl {...calls} />
-      </Panel>
+      {!view && (
+        <Panel position="top-right">
+          <CallsOverlayControl {...calls} />
+        </Panel>
+      )}
     </ReactFlow>
   );
+}
+
+const noMarks: never[] = [];
+
+// Fits the whole graph in view when a view starts or ends, and when a view gains or loses
+// cards, so a proposal's new nodes are never off screen. `cards` is null for the draft.
+function FitWhenShown({ cards }: { cards: number | null }) {
+  const { fitView } = useReactFlow();
+  const first = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fit again each time `cards` changes.
+  useEffect(() => {
+    // The first render is fitted by `fitView` on the canvas itself.
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    // After React Flow has the new nodes.
+    const frame = requestAnimationFrame(() => void fitView({ padding: 0.2, duration: 300 }));
+    return () => cancelAnimationFrame(frame);
+  }, [cards, fitView]);
+  return null;
 }
 
 // Zooms to the card a live call is in each time the call moves, so it stays in sight.

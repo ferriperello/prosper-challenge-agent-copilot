@@ -1,7 +1,10 @@
 import { type Edge, type EdgeMarker, MarkerType, type Node } from '@xyflow/react';
 import type { Funnel } from 'client/types.gen';
 import {
+  type Change,
+  type ChangeMarks,
   END,
+  edgeKey,
   edgesOf,
   functionOf,
   type Graph,
@@ -26,6 +29,8 @@ export type CardData = {
   marked: boolean;
   active: boolean;
   traffic: CardTraffic | null;
+  // How the proposal under review changes this node; absent when unchanged or not reviewing.
+  change?: Change;
 };
 export type CardNode = Node<CardData, 'card'>;
 export type MarkerNode = Node<{ label: 'Start' | 'End' }, 'marker'>;
@@ -41,6 +46,8 @@ export interface FlowInput {
   activeNode: string | null;
   // The funnel the calls overlay draws, or null when it's off.
   traffic: Funnel | null;
+  // While a proposal is reviewed, how it changes each node and edge.
+  changes?: ChangeMarks | null;
 }
 
 // What a card's flow node is built from; when none of it changed, the node object
@@ -52,6 +59,7 @@ type CardInputs = {
   marked: boolean;
   active: boolean;
   traffic: CardTraffic | null;
+  change: Change | undefined;
   measured: Measured | undefined;
 };
 type Cached = { inputs: CardInputs; flowNode: CardNode };
@@ -65,6 +73,7 @@ const sameInputs = (a: CardInputs, b: CardInputs) =>
   a.active === b.active &&
   a.traffic?.calls === b.traffic?.calls &&
   a.traffic?.endedHere === b.traffic?.endedHere &&
+  a.change === b.change &&
   a.measured === b.measured &&
   a.position.x === b.position.x &&
   a.position.y === b.position.y;
@@ -114,7 +123,7 @@ export function toFlowNodes(
   measured: ReadonlyMap<string, Measured>,
   cache: FlowNodeCache,
 ): FlowNode[] {
-  const { graph, nodeIds, layout, selection, marks, activeNode, traffic } = input;
+  const { graph, nodeIds, layout, selection, marks, activeNode, traffic, changes } = input;
   const seen = new Map<string, number>();
   const live = new Set<NodeId>();
 
@@ -132,6 +141,7 @@ export function toFlowNodes(
       marked: isCardMarked(node, marks),
       active: activeNode === name,
       traffic: traffic ? cardTraffic(node, traffic) : null,
+      change: changes?.nodes[id],
       measured: measured.get(id),
     };
     const cached = cache.get(id);
@@ -142,7 +152,13 @@ export function toFlowNodes(
       position: inputs.position,
       selected: inputs.selected,
       measured: inputs.measured,
-      data: { node, marked: inputs.marked, active: inputs.active, traffic: inputs.traffic },
+      data: {
+        node,
+        marked: inputs.marked,
+        active: inputs.active,
+        traffic: inputs.traffic,
+        change: inputs.change,
+      },
     };
     cache.set(id, { inputs, flowNode });
     return flowNode;
@@ -188,6 +204,7 @@ export function toFlowEdges(
   selection: Selection,
   marks: Issue[],
   traffic: Funnel | null = null,
+  changes: ChangeMarks | null = null,
 ): Edge[] {
   const nodes = nodesOf(graph);
   // The first node with each name; edges to a duplicated name go to it.
@@ -235,6 +252,7 @@ export function toFlowEdges(
           function: functionOf(edge),
           marked: isEdgeMarked(node, functionOf(edge), marks),
           traffic: count,
+          change: changes?.edges[edgeKey(source, functionOf(edge))],
         },
         markerEnd: arrowFor(edgeWidth(count)),
       });

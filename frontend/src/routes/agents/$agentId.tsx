@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useGetAgentSuspenseQuery } from 'app/agents';
 import { CallPanel } from 'app/call';
-import { CopilotButton, CopilotDock, useDockOpen } from 'app/copilot';
+import { CopilotButton, CopilotDock, useDockOpen, useLiveRound } from 'app/copilot';
 import {
   Canvas,
   DraftSync,
@@ -16,9 +16,18 @@ import {
   Strip,
   useEditorStore,
 } from 'app/editor';
+import {
+  ChangesList,
+  ChangesSummary,
+  ReviewBar,
+  ReviewPanel,
+  reviewGraph,
+  useCopilotRunning,
+  useProposal,
+} from 'app/proposal';
 import { ScenarioResultPanel, ScenariosPanel } from 'app/scenarios';
 import { getAgentOptions, getAgentQueryKey } from 'client/@tanstack/react-query.gen';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 export const Route = createFileRoute('/agents/$agentId')({
   component: EditorPage,
@@ -68,10 +77,34 @@ function Editor({
   // The scenario result open in the right column, from one run.
   const [openResult, setOpenResult] = useState<{ runId: string; scenarioId: string } | null>(null);
   const [copilotOpen, setCopilotOpen] = useDockOpen(agentId);
+  const live = useLiveRound(agentId);
   // A scenario result opens in the right column, unless a test call holds it until it's closed.
   const openRun = (runId: string, scenarioId: string) => {
     if (!calling) setOpenResult({ runId, scenarioId });
   };
+
+  // The Copilot's proposal, shown on the canvas as a diff while it's open. The canvas is
+  // locked while the Copilot works and while a proposal waits: the draft must stay as
+  // the proposal's base until you accept or discard it.
+  const proposal = useProposal(agentId);
+  const copilotRunning = useCopilotRunning(agentId);
+  const layout = useEditorStore((s) => s.layout);
+  const review = useMemo(
+    () => (proposal ? reviewGraph(proposal, layout) : null),
+    [proposal, layout],
+  );
+  const reviewing = review !== null;
+  const lockedByCopilot = copilotRunning || reviewing;
+  // A selection names nodes by the draft's ids or the review's, never both: it starts
+  // over when the review starts or ends.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear it each time `reviewing` flips.
+  useEffect(() => {
+    useEditorStore.getState().select(null);
+  }, [reviewing]);
+  const issuesView =
+    proposal && review
+      ? { issues: proposal.issues, graph: review.graph, nodeIds: review.nodeIds }
+      : null;
 
   const refreshAgent = () =>
     queryClient.invalidateQueries({ queryKey: getAgentQueryKey({ path: { agent_id: agentId } }) });
@@ -111,20 +144,50 @@ function Editor({
           <CopilotDock
             agentId={agentId}
             sync={sync}
+            live={live}
             onClose={() => setCopilotOpen(false)}
             onOpenRun={openRun}
           />
         )}
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-            <Canvas key={agentId} agentId={agentId} versions={versions} readOnly={callRunning} />
+            <Canvas
+              key={agentId}
+              agentId={agentId}
+              versions={versions}
+              readOnly={callRunning || lockedByCopilot}
+              view={review}
+            />
+            {lockedByCopilot && (
+              <ReviewBar
+                agentId={agentId}
+                proposal={proposal}
+                running={copilotRunning}
+                layout={review?.layout ?? layout}
+              />
+            )}
             {!copilotOpen && (
               <CopilotButton agentId={agentId} onOpen={() => setCopilotOpen(true)} />
             )}
           </Box>
           <Strip
             tabs={[
-              { id: 'issues', label: <IssuesSummary />, content: <IssuesList /> },
+              {
+                id: 'issues',
+                label: <IssuesSummary view={issuesView} />,
+                content: <IssuesList view={issuesView} />,
+              },
+              ...(proposal && review
+                ? [
+                    {
+                      id: 'changes',
+                      label: <ChangesSummary proposal={proposal} />,
+                      content: (
+                        <ChangesList proposal={proposal} review={review} onOpenRun={openRun} />
+                      ),
+                    },
+                  ]
+                : []),
               {
                 id: 'scenarios',
                 label: 'Scenarios',
@@ -153,8 +216,18 @@ function Editor({
               scenarioId={openResult.scenarioId}
               onClose={() => setOpenResult(null)}
             />
+          ) : proposal && review ? (
+            <ReviewPanel proposal={proposal} review={review} />
           ) : (
-            <SidePanel />
+            // A native disabled fieldset disables every field in it: while the Copilot works,
+            // the draft it started from stays as it was.
+            <Box
+              component="fieldset"
+              disabled={lockedByCopilot}
+              sx={{ border: 0, m: 0, p: 0, minWidth: 0, height: '100%' }}
+            >
+              <SidePanel />
+            </Box>
           )}
         </Box>
       </Box>

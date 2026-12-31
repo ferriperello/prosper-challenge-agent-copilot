@@ -46,8 +46,9 @@ export interface EditorState {
   // Marks the error issues' nodes and edges, after a refused Save or call; warnings never mark.
   markIssues: (issues: Issue[]) => void;
   // Replaces the graph, such as after a rewrite on the server; ids of nodes whose name
-  // still matches are kept, so the selection survives.
-  setGraph: (graph: Graph) => void;
+  // still matches are kept, so the selection survives. `positions` places nodes the
+  // layout doesn't have yet, such as an accepted proposal's new nodes.
+  setGraph: (graph: Graph, positions?: Layout) => void;
   select: (selection: Selection) => void;
 
   updateAgent: (fields: Partial<Pick<Graph, 'name' | 'persona' | 'voice_id' | 'model'>>) => void;
@@ -135,7 +136,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         showCalls: false,
       }),
 
-    setGraph: (graph) => {
+    setGraph: (graph, positions = {}) => {
       const { graph: oldGraph, nodeIds: oldIds, selection, layout } = get();
       // Each new node takes the id of the first unclaimed old node with its name.
       const free = nodesOf(oldGraph).map((node, i) => ({ name: node.name, id: oldIds[i] }));
@@ -156,7 +157,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       set({
         graph,
         nodeIds,
-        layout: autoLayout(graph, layout),
+        layout: autoLayout(graph, { ...positions, ...layout }),
         selection: keep ? selection : null,
       });
     },

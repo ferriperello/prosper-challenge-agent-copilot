@@ -13,6 +13,9 @@ const ACTIVE_GLOW = '0 0 0 4px rgba(16, 185, 129, 0.45), 0 0 28px 6px rgba(16, 1
 export const STRANDED_COLOR = '#f59e0b';
 // The calls overlay's count on each card.
 const COUNT_COLOR = '#334155';
+// A proposal under review: added green, changed amber, removed red and faded.
+export const CHANGE_COLORS = { added: '#16a34a', changed: '#d97706', removed: '#dc2626' } as const;
+const CHANGE_LABELS = { added: 'Added', changed: 'Changed', removed: 'Removed' } as const;
 
 // A small label on the card's top edge.
 const badge = (bgcolor: string) =>
@@ -34,19 +37,21 @@ const badge = (bgcolor: string) =>
 // how many ended there when the node doesn't end the call. `memo` skips re-rendering while React Flow passes the same props, which the
 // per-node cache in graph-to-flow keeps true for every card you aren't editing.
 export const NodeCard = memo(function NodeCard({ data, selected }: NodeProps<CardNode>) {
-  const { node, marked, active, traffic } = data;
+  const { node, marked, active, traffic, change } = data;
   const stranded = (traffic?.endedHere ?? 0) > 0;
   const prompt = node.task_messages?.[0]?.content;
   const tools = node.tools?.length ?? 0;
-  const borderColor = marked
-    ? 'error.main'
-    : active
-      ? ACTIVE_COLOR
-      : selected
-        ? 'primary.main'
-        : stranded
-          ? STRANDED_COLOR
-          : 'divider';
+  const borderColor = change
+    ? CHANGE_COLORS[change]
+    : marked
+      ? 'error.main'
+      : active
+        ? ACTIVE_COLOR
+        : selected
+          ? 'primary.main'
+          : stranded
+            ? STRANDED_COLOR
+            : 'divider';
 
   return (
     <Box
@@ -55,7 +60,12 @@ export const NodeCard = memo(function NodeCard({ data, selected }: NodeProps<Car
         minHeight: CARD.height,
         bgcolor: 'background.paper',
         position: 'relative',
-        border: active ? 3 : selected || marked || stranded ? 2 : 1,
+        border: active ? 3 : change || selected || marked || stranded ? 2 : 1,
+        borderStyle: change === 'removed' ? 'dashed' : 'solid',
+        opacity: change === 'removed' ? 0.55 : 1,
+        outline: change && selected ? 2 : 0,
+        outlineColor: 'primary.main',
+        outlineOffset: 2,
         borderColor,
         borderRadius: 2,
         px: 1.5,
@@ -64,6 +74,9 @@ export const NodeCard = memo(function NodeCard({ data, selected }: NodeProps<Car
       }}
     >
       {active && <Box sx={{ ...badge(ACTIVE_COLOR), right: 12 }}>Live</Box>}
+      {change && (
+        <Box sx={{ ...badge(CHANGE_COLORS[change]), right: 12 }}>{CHANGE_LABELS[change]}</Box>
+      )}
       {traffic && (
         <Box sx={{ ...badge(COUNT_COLOR), left: 12 }}>
           {traffic.calls} {traffic.calls === 1 ? 'call' : 'calls'}

@@ -1,6 +1,7 @@
 import { Box } from '@mui/material';
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getBezierPath } from '@xyflow/react';
 import { memo } from 'react';
+import type { Change } from './editor.types';
 import {
   EDGE_COLOR,
   EDGE_MARKED_COLOR,
@@ -8,6 +9,7 @@ import {
   type EdgeTraffic,
   edgeWidth,
 } from './graph-to-flow';
+import { CHANGE_COLORS } from './node-card';
 
 // An edge with its condition as a small HTML label, wrapped to two lines, so long
 // descriptions stay readable instead of running across the canvas. With the calls
@@ -20,8 +22,16 @@ export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
   // A mark from a refused Save wins over the selection, so the error stays visible.
   const marked = Boolean(data?.marked);
   const traffic = (data?.traffic as EdgeTraffic | null | undefined) ?? null;
-  const unused = traffic?.count === 0;
-  const stroke = marked ? EDGE_MARKED_COLOR : selected ? EDGE_SELECTED_COLOR : EDGE_COLOR;
+  const change = data?.change as Change | undefined;
+  // A removed edge, under review, is faded and dashed like an unused one.
+  const unused = traffic?.count === 0 || change === 'removed';
+  const stroke = change
+    ? CHANGE_COLORS[change]
+    : marked
+      ? EDGE_MARKED_COLOR
+      : selected
+        ? EDGE_SELECTED_COLOR
+        : EDGE_COLOR;
   const width = edgeWidth(traffic);
   return (
     <>
@@ -31,7 +41,7 @@ export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
         style={{
           ...style,
           stroke,
-          strokeWidth: traffic ? width : selected || marked ? 2.5 : 2,
+          strokeWidth: traffic ? width : selected || marked || change ? 2.5 : 2,
           opacity: unused ? 0.4 : 1,
           strokeDasharray: unused ? '6 4' : undefined,
         }}
@@ -51,8 +61,14 @@ export const LabelledEdge = memo(function LabelledEdge(props: EdgeProps) {
               lineHeight: 1.35,
               color: 'text.secondary',
               bgcolor: 'background.paper',
-              border: marked ? 2 : 1,
-              borderColor: marked ? 'error.main' : selected ? 'primary.main' : 'divider',
+              border: marked || change ? 2 : 1,
+              borderColor: selected
+                ? 'primary.main'
+                : change
+                  ? CHANGE_COLORS[change]
+                  : marked
+                    ? 'error.main'
+                    : 'divider',
               borderRadius: 1,
               opacity: unused ? 0.6 : 1,
               display: '-webkit-box',

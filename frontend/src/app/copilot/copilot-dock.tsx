@@ -13,18 +13,15 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useQueryClient } from '@tanstack/react-query';
 import type { DraftSync } from 'app/editor';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useState } from 'react';
 import { Chat, type OpenRun } from './chat';
 import {
-  conversationKey,
   useConversationQuery,
   useNewConversationMutation,
   useSendMessageMutation,
 } from './copilot.client';
 import type { LiveRound } from './copilot.types';
-import { applyEvent, emptyRound, followRound } from './copilot-feed';
 
 // Whether the dock is open. When an agent's conversation first loads, it opens if the
 // conversation has turns or a round runs, and stays collapsed for a fresh one; after
@@ -44,15 +41,17 @@ export function useDockOpen(agentId: string) {
 interface CopilotDockProps {
   agentId: string;
   sync: DraftSync;
+  // The round going on, from `useLiveRound`, which the editor page holds so it keeps
+  // following while the dock is collapsed.
+  live: LiveRound | null;
   onClose: () => void;
   onOpenRun: OpenRun;
 }
 
 // The Copilot's column on the left of the editor, full height: the conversation, the
 // round going on, and the message box.
-export function CopilotDock({ agentId, sync, onClose, onOpenRun }: CopilotDockProps) {
+export function CopilotDock({ agentId, sync, live, onClose, onOpenRun }: CopilotDockProps) {
   const { data: conversation, isError } = useConversationQuery(agentId);
-  const live = useLiveRound(agentId, conversation?.status === 'running');
   const send = useSendMessageMutation(agentId, sync);
   const startNew = useNewConversationMutation(agentId);
   const [text, setText] = useState('');
@@ -149,40 +148,6 @@ export function CopilotDock({ agentId, sync, onClose, onOpenRun }: CopilotDockPr
       </Box>
     </Box>
   );
-}
-
-// The round going on, from its events, while the conversation is running. The stored
-// conversation gets the Copilot's turn only when the round ends; so while it runs, the
-// round is followed from its first event, which the backend replays after a reopen.
-// When it ends, the conversation is loaded again and the live round is dropped.
-function useLiveRound(agentId: string, running: boolean): LiveRound | null {
-  const queryClient = useQueryClient();
-  const [live, setLive] = useState<LiveRound | null>(null);
-  // Bumped when the stream drops mid-round, to follow again from the last event.
-  const [attempt, setAttempt] = useState(0);
-  const lastId = useRef(0);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs it after a drop.
-  useEffect(() => {
-    if (!running) {
-      setLive(null);
-      lastId.current = 0;
-      return;
-    }
-    const reload = () => queryClient.invalidateQueries({ queryKey: conversationKey(agentId) });
-    return followRound(agentId, lastId.current, {
-      onEvent: (event) => {
-        lastId.current = event.id;
-        setLive((round) => applyEvent(round ?? emptyRound(), event));
-        if (event.type === 'round_done' || event.type === 'error') void reload();
-      },
-      onLost: () => {
-        void reload().then(() => setAttempt((n) => n + 1));
-      },
-    });
-  }, [agentId, running, attempt, queryClient]);
-
-  return running ? (live ?? emptyRound()) : null;
 }
 
 interface CopilotButtonProps {

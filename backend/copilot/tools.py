@@ -375,8 +375,9 @@ class CopilotTools:
 
         summaries = [_summarise(r) for r in results]
         if on == "proposal" and proposal is not None:
+            # Each with the stored run it came from, so the review can open it.
             for summary in summaries:
-                proposal.results[summary["id"]] = summary
+                proposal.results[summary["id"]] = {**summary, "run_id": run["id"]}
         return {"on": on, "run_id": run["id"], "results": summaries}
 
     async def propose(self, summary: str, addresses: list[str] | None = None) -> dict:

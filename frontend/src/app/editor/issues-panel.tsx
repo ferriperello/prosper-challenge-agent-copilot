@@ -3,7 +3,23 @@ import WarningAmber from '@mui/icons-material/WarningAmber';
 import { List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import { useShallow } from 'zustand/react/shallow';
 import { useEditorStore } from './editor.store';
-import { edgesOf, functionOf, type Issue, nodesOf, type Selection } from './editor.types';
+import {
+  edgesOf,
+  functionOf,
+  type Graph,
+  type Issue,
+  type NodeId,
+  nodesOf,
+  type Selection,
+} from './editor.types';
+
+// Issues of a graph the canvas shows instead of the draft, such as a proposal under
+// review, with that graph's node ids.
+export interface IssuesView {
+  issues: Issue[];
+  graph: Graph;
+  nodeIds: NodeId[];
+}
 
 // Where an issue is: its node and function, or the agent when it names no node.
 const location = (issue: Issue) => {
@@ -13,9 +29,11 @@ const location = (issue: Issue) => {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// The draft's issue counts, such as "2 errors · 1 warning", for the strip's tab.
-export function IssuesSummary() {
-  const issues = useEditorStore((s) => s.issues);
+// The draft's issue counts, such as "2 errors · 1 warning", for the strip's tab; or the
+// counts of `view`'s issues.
+export function IssuesSummary({ view = null }: { view?: IssuesView | null }) {
+  const draftIssues = useEditorStore((s) => s.issues);
+  const issues = view?.issues ?? draftIssues;
   const errors = issues.filter((issue) => issue.severity === 'error').length;
   const warnings = issues.length - errors;
   const text = issues.length
@@ -37,10 +55,12 @@ export function IssuesSummary() {
 
 // Every error and warning in the draft, always current: live validation refreshes it a
 // second after each graph change. Clicking an issue selects its node or edge.
-export function IssuesList() {
-  const { issues, graph, nodeIds, select } = useEditorStore(
+export function IssuesList({ view = null }: { view?: IssuesView | null }) {
+  const draft = useEditorStore(
     useShallow((s) => ({ issues: s.issues, graph: s.graph, nodeIds: s.nodeIds, select: s.select })),
   );
+  const { select } = draft;
+  const { issues, graph, nodeIds } = view ?? draft;
 
   const errors = issues.filter((issue) => issue.severity === 'error');
   const warnings = issues.filter((issue) => issue.severity === 'warning');
@@ -64,7 +84,7 @@ export function IssuesList() {
   if (issues.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
-        The draft has no errors or warnings.
+        {view ? 'The proposal has' : 'The draft has'} no errors or warnings.
       </Typography>
     );
   }

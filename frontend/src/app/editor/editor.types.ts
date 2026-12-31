@@ -18,6 +18,15 @@ export type MarkerKey = typeof START | typeof END;
 // and never saved: a stored draft may hold duplicate or empty names.
 export type NodeId = string;
 
+// How a Copilot proposal changes a node or an edge, while it's reviewed.
+export type Change = 'added' | 'removed' | 'changed';
+// The changes the canvas marks: by node id, and by `edgeKey` for edges.
+export interface ChangeMarks {
+  nodes: Record<NodeId, Change>;
+  edges: Record<string, Change>;
+}
+export const edgeKey = (nodeId: NodeId, fn: string) => `${nodeId}/${fn}`;
+
 export type Selection =
   { kind: 'node'; id: NodeId } | { kind: 'edge'; source: NodeId; function: string } | null;
 
