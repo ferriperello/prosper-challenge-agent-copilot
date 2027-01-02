@@ -32,7 +32,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/agent_builder/tool.py` | `Tool`: a function the LLM calls without leaving the node. |
 | `backend/tools/` | The tool catalog: tools to book and cancel over an in-memory calendar. |
 | `backend/runtime/` | Per call: `choose_agent` (which stored graph runs), `CallRecorder` (the call record) and `CallRecord` (its shape, for the API), `CallCore` (the agent's side of a call, shared by voice and text calls), and `run_text_call` (a call in text, on the same runtime). |
-| `backend/scenarios/` | Scenario tests: the format, the simulated caller, the checks, the judge, and `ScenarioRunner`, which places the text calls and scores them. |
+| `backend/scenarios/` | Scenario tests: the format, the simulated caller, the checks, the judge, `ScenarioRunner`, which places the text calls and scores them, and `ScenarioRuns`, which stores a set of scenarios as one run, for the Scenarios tab and the Copilot. |
 | `backend/copilot/` | The Agent Copilot: rounds on the Responses API (`loop.py`), its tools (`tools.py`), conversations (`conversation.py`, `service.py`), the proposal, which owns its edits, renames and results (`proposal.py`), the live feed (`events.py`), the system prompt (`prompt.md`), edits by name (`edits.py`) and the diff with renames (`diff.py`). |
 | `backend/calls/` | Production data beyond the raw records: the funnel, the flagged issue model, and redaction for what the Copilot reads. |
 | `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`: agents and tools in `routes.py`, scenarios and runs in `scenario_routes.py`, calls, funnel and flagged issues in `call_routes.py`, the Copilot in `copilot_routes.py`. |

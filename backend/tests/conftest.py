@@ -11,7 +11,7 @@ import pytest
 
 from copilot import CopilotDeps
 from copilot_script import passing
-from scenarios import ScenarioRunner
+from scenarios import ScenarioRunner, ScenarioRuns
 from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore, seed_if_empty
 from storage.files import read_json, write_json
 from tools.scheduling import SlotCalendar, scheduling_tools
@@ -44,15 +44,21 @@ def root(tmp_path) -> Path:
 
 
 @pytest.fixture
-def deps(root):
-    """What the Copilot's tools use, over `root`, with a scenario runner whose runs all pass."""
+def runner() -> MagicMock:
+    """A scenario runner whose runs all pass, with no call made."""
     runner = MagicMock(spec=ScenarioRunner)
     runner.run = MagicMock(side_effect=passing)
+    return runner
+
+
+@pytest.fixture
+def deps(root, runner):
+    """What the Copilot's tools use, over `root`, with `runner` under its scenario runs."""
     return CopilotDeps(
         agents=AgentStore(root),
         calls=CallLog(root),
         feedback=FeedbackStore(root),
         scenarios=ScenarioStore(root),
-        runner=runner,
+        runs=ScenarioRuns(ScenarioStore(root), runner),
         catalog=scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28))),
     )

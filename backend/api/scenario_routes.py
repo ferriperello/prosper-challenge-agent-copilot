@@ -13,8 +13,8 @@ from fastapi.responses import JSONResponse
 
 from agent_builder import has_errors, validate
 from runtime import AgentChoice
-from scenarios import RUNS_PER_SCENARIO, Scenario, ScenarioRunner
-from storage import AgentStore, ScenarioStore, UnknownScenarioError, now
+from scenarios import Scenario, ScenarioRuns
+from storage import AgentStore, ScenarioStore, UnknownScenarioError
 
 from .models import IssueModel, IssuesResponse
 from .not_found import not_found
@@ -24,7 +24,7 @@ from .scenario_models import LastResult, RunRequest, ScenarioItem, ScenarioRun
 def create_scenario_router(
     store: AgentStore,
     scenarios: ScenarioStore,
-    runner: ScenarioRunner,
+    runs: ScenarioRuns,
     tool_names: Iterable[str],
 ) -> APIRouter:
     """Routes for an agent's scenarios and their runs."""
@@ -67,18 +67,9 @@ def create_scenario_router(
                 body = IssuesResponse(issues=issues).model_dump(exclude_unset=True)
                 return JSONResponse(status_code=422, content=body)
             chosen = _chosen(scenarios.list_scenarios(agent_id), request.scenario_ids)
-            run = {
-                "target": "draft",
-                "graph": graph,
-                "started_at": now(),
-                "status": "running",
-                "progress": [
-                    {"scenario_id": s.id, "name": s.name, "done": 0, "of": RUNS_PER_SCENARIO} for s in chosen
-                ],
-                "results": [],
-            }
-            run["id"] = scenarios.create_run(agent_id, run)
-        task = asyncio.create_task(_run(agent_id, run, chosen))
+            choice = AgentChoice(agent_id, "draft", None, graph)
+            run = runs.create(choice, chosen)
+        task = asyncio.create_task(_run(choice, run, chosen))
         running.add(task)
         task.add_done_callback(running.discard)
         return ScenarioRun.model_validate(run)
@@ -88,27 +79,14 @@ def create_scenario_router(
         with not_found():
             return ScenarioRun.model_validate(scenarios.get_run(agent_id, run_id))
 
-    async def _run(agent_id: str, run: dict, chosen: list[Scenario]) -> None:
-        """Runs every chosen scenario at once, saving progress as each call finishes."""
-        choice = AgentChoice(agent_id, "draft", None, run["graph"])
-
-        async def one(index: int, scenario: Scenario):
-            async def run_done():
-                run["progress"][index]["done"] += 1
-                scenarios.save_run(agent_id, run)
-
-            return await runner.run(scenario, choice, run_done)
-
+    async def _run(choice: AgentChoice, run: dict, chosen: list[Scenario]) -> None:
+        """Runs every chosen scenario in the background."""
         try:
-            results = await asyncio.gather(*(one(i, s) for i, s in enumerate(chosen)))
-            run["results"] = [r.model_dump(mode="json") for r in results]
-            run["status"] = "done"
-        # A failure here is ours, not the agent's: the run shows it instead of hanging.
-        except Exception as error:
-            run["status"] = "error"
-            run["error"] = str(error)
-        run["ended_at"] = now()
-        scenarios.save_run(agent_id, run)
+            await runs.execute(choice, run, chosen)
+        # A failure here is ours, not the agent's: `execute` stored it on the run, so
+        # the run shows it instead of hanging, and there is nobody else to tell.
+        except Exception:
+            pass
 
     return router
 

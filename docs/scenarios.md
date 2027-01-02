@@ -92,6 +92,7 @@ Each call's outcome is `passed` (every verdict passed), `failed`, or `error` (th
 
 A run tests the agent's draft against all its scenarios, or the ones named, through the API ([api.md](api.md)). It runs in the background: `POST` answers at once, and the editor polls `GET` for progress.
 
+- **One place runs them:** `ScenarioRuns` (`backend/scenarios/runs.py`). `create(choice, scenarios)` stores a run with status `running`, and `execute(choice, run, scenarios, on_progress)` runs every scenario through the runner, saves progress after each call, and ends the run `done` or `error`. An error is raised again after it's stored. The Scenarios tab's route and the Copilot's `run_scenarios` both use it; the route runs `execute` as a background task, and the Copilot awaits it and publishes progress through `on_progress`.
 - **The run stores the graph it tested**, so its result still makes sense after the draft changes.
 - **Progress is saved after every call**: `progress` holds `done` and `of` per scenario.
 - **Every run is kept** under `runs/`. A scenario's last result is taken from the newest run on the draft that tested it.

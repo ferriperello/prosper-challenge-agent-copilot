@@ -4,6 +4,7 @@
 
 from .models import Booking, CalendarSetup, Expectation, Persona, RunResult, Scenario, ScenarioResult, Verdict
 from .runner import RUNS_PER_SCENARIO, ScenarioRunner, ToolFactory
+from .runs import ScenarioRuns
 
 __all__ = [
     "RUNS_PER_SCENARIO",
@@ -15,6 +16,7 @@ __all__ = [
     "Scenario",
     "ScenarioResult",
     "ScenarioRunner",
+    "ScenarioRuns",
     "ToolFactory",
     "Verdict",
 ]

@@ -39,7 +39,7 @@ from api import create_call_router, create_copilot_router, create_router, create
 import copilot.tools
 from copilot import CopilotDeps, CopilotService, RoundFeed
 from runtime import CallCore, choose_agent
-from scenarios import CalendarSetup, ScenarioRunner
+from scenarios import CalendarSetup, ScenarioRunner, ScenarioRuns
 from storage import AgentStore, CallLog, ConversationStore, FeedbackStore, ScenarioStore, seed_if_empty
 from tools.scheduling import SlotCalendar, scheduling_tools
 
@@ -80,9 +80,12 @@ RUNNER = ScenarioRunner(
     judge_model=os.environ.get("JUDGE_MODEL", "gpt-5.4-mini"),
 )
 
+# Runs of scenarios, stored as they go, for the Scenarios tab and the Copilot alike.
+RUNS = ScenarioRuns(SCENARIOS, RUNNER)
+
 # The Agent Copilot: its conversations, rounds and proposals; its model is set in .env.
 COPILOT = CopilotService(
-    CopilotDeps(agents=STORE, calls=CALLS, feedback=FEEDBACK, scenarios=SCENARIOS, runner=RUNNER, catalog=TOOLS),
+    CopilotDeps(agents=STORE, calls=CALLS, feedback=FEEDBACK, scenarios=SCENARIOS, runs=RUNS, catalog=TOOLS),
     ConversationStore(DATA),
     RoundFeed(),
     OPENAI,
@@ -194,7 +197,7 @@ if __name__ == "__main__":
     from pipecat.runner.run import app, main
 
     app.include_router(create_router(STORE, TOOLS))
-    app.include_router(create_scenario_router(STORE, SCENARIOS, RUNNER, TOOLS.keys()))
+    app.include_router(create_scenario_router(STORE, SCENARIOS, RUNS, TOOLS.keys()))
     app.include_router(create_call_router(CALLS, FEEDBACK))
     app.include_router(create_copilot_router(COPILOT))
 

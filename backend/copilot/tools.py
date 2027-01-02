@@ -8,7 +8,6 @@
 # it sends them to its model, and needs the shape of a call, not who called.
 #
 
-import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -21,7 +20,7 @@ from agent_builder.tool import Tool
 from calls import funnel
 from calls.redact import redact_record, redact_text
 from runtime import AgentChoice
-from scenarios import RUNS_PER_SCENARIO, Scenario, ScenarioRunner
+from scenarios import RUNS_PER_SCENARIO, Scenario, ScenarioRuns
 from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore, now
 from storage.agents import slug
 
@@ -59,13 +58,13 @@ EDIT = TypeAdapter(Edit)
 
 @dataclass
 class CopilotDeps:
-    """What the tools read and run: the stores, the scenario runner and the tool catalog."""
+    """What the tools read and run: the stores, the scenario runs and the tool catalog."""
 
     agents: AgentStore
     calls: CallLog
     feedback: FeedbackStore
     scenarios: ScenarioStore
-    runner: ScenarioRunner
+    runs: ScenarioRuns
     catalog: Mapping[str, Tool]
 
 
@@ -330,39 +329,17 @@ class CopilotTools:
         target = "proposal" if on == "proposal" else "draft"
         choice = AgentChoice(self.agent_id, target, None, _dump(graph))
         # Stored like a run from the Scenarios tab, so the editor can open it by id.
-        run = {
-            "target": target,
-            "graph": _dump(graph),
-            "started_at": now(),
-            "status": "running",
-            "progress": [{"scenario_id": s.id, "name": s.name, "done": 0, "of": RUNS_PER_SCENARIO} for s in chosen],
-            "results": [],
-        }
-        run["id"] = self.deps.scenarios.create_run(self.agent_id, run)
+        run = self.deps.runs.create(choice, chosen)
 
-        async def one(index: int, scenario: Scenario):
-            async def run_done():
-                progress = run["progress"][index]
-                progress["done"] += 1
-                self.deps.scenarios.save_run(self.agent_id, run)
-                await self.publish(
-                    "scenario_progress",
-                    {"run_id": run["id"], "scenario_id": scenario.id, "done": progress["done"], "of": progress["of"]},
-                )
+        async def progress(scenario: Scenario, progress: dict) -> None:
+            await self.publish(
+                "scenario_progress",
+                {"run_id": run["id"], "scenario_id": scenario.id, "done": progress["done"], "of": progress["of"]},
+            )
 
-            return await self.deps.runner.run(scenario, choice, run_done)
-
-        try:
-            results = await asyncio.gather(*(one(i, s) for i, s in enumerate(chosen)))
-        # The stored run shows the failure instead of staying "running"; the round then
-        # sees the error as this tool's result.
-        except Exception as error:
-            run.update(status="error", error=str(error), ended_at=now())
-            self.deps.scenarios.save_run(self.agent_id, run)
-            raise
-        run.update(status="done", results=[r.model_dump(mode="json") for r in results], ended_at=now())
-        self.deps.scenarios.save_run(self.agent_id, run)
-
+        # A run that breaks is stored as "error", and the error comes back here; `call`
+        # turns it into this tool's result.
+        results = await self.deps.runs.execute(choice, run, chosen, progress)
         summaries = [_summarise(r) for r in results]
         if on == "proposal" and proposal is not None:
             # Each with the stored run it came from, so the review can open it.

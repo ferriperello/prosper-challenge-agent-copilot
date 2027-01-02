@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api import create_scenario_router
-from scenarios import RunResult, Scenario, ScenarioResult
+from scenarios import RunResult, Scenario, ScenarioResult, ScenarioRuns
 from storage import AgentStore, ScenarioStore
 from storage.files import read_json, write_json
 
@@ -56,7 +56,7 @@ def client(data, runner) -> TestClient:
     write_json(data / "agents" / "scheduler" / "scenarios" / "booking.json", BOOKING)
     write_json(data / "agents" / "scheduler" / "scenarios" / "cancel.json", CANCEL)
     app = FastAPI()
-    app.include_router(create_scenario_router(AgentStore(data), ScenarioStore(data), runner, TOOL_NAMES))
+    app.include_router(create_scenario_router(AgentStore(data), ScenarioStore(data), ScenarioRuns(ScenarioStore(data), runner), TOOL_NAMES))
     return TestClient(app)
 
 

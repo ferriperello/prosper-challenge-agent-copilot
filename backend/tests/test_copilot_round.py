@@ -304,7 +304,7 @@ def test_list_calls_has_no_names(deps):
     assert "Kowalski" not in json.dumps(asyncio.run(tools_for(deps).call("list_calls", {})))
 
 
-def test_a_scenario_is_run_on_the_draft_to_reproduce_and_on_the_proposal_to_prove(deps):
+def test_a_scenario_is_run_on_the_draft_to_reproduce_and_on_the_proposal_to_prove(deps, runner):
     tools = tools_for(deps)
 
     async def go():
@@ -314,7 +314,7 @@ def test_a_scenario_is_run_on_the_draft_to_reproduce_and_on_the_proposal_to_prov
         return on_draft, on_proposal
 
     on_draft, on_proposal = asyncio.run(go())
-    targets = [c.args[1].target for c in deps.runner.run.call_args_list]
+    targets = [c.args[1].target for c in runner.run.call_args_list]
     assert targets[0] == "draft" and set(targets[1:]) == {"proposal"}
     assert on_draft["results"][0]["score"] == "3/3"
     # On the proposal: the four seeded scenarios plus the new one, and their results are kept.
@@ -336,8 +336,8 @@ def test_a_copilot_run_is_stored_like_a_scenarios_tab_run(deps):
     assert tools.conversation.proposal.results["booking"]["run_id"] == result["run_id"]
 
 
-def test_a_copilot_run_that_breaks_is_stored_as_an_error(deps):
-    deps.runner.run.side_effect = RuntimeError("caller model unavailable")
+def test_a_copilot_run_that_breaks_is_stored_as_an_error(deps, runner):
+    runner.run.side_effect = RuntimeError("caller model unavailable")
     tools = tools_for(deps)
     asyncio.run(tools.call("edit_text", FIX))
     # A broken runner is ours, not the Copilot's mistake, but it still comes back as a
@@ -349,12 +349,12 @@ def test_a_copilot_run_that_breaks_is_stored_as_an_error(deps):
     assert (run["status"], run["error"]) == ("error", "caller model unavailable")
 
 
-def test_scenarios_refuse_a_graph_with_errors(deps):
+def test_scenarios_refuse_a_graph_with_errors(deps, runner):
     tools = tools_for(deps)
     asyncio.run(tools.call("remove_node", {"node": "confirm"}))
     result = asyncio.run(tools.call("run_scenarios", {}))
     assert result["error"].startswith("The graph has errors") and result["issues"]
-    deps.runner.run.assert_not_called()
+    runner.run.assert_not_called()
 
 
 def test_an_edit_drops_the_results_of_the_graph_before_it(deps):

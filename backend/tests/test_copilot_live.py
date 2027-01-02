@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
 from copilot import CopilotDeps, CopilotService, RoundFeed
-from scenarios import CalendarSetup, ScenarioRunner
+from scenarios import CalendarSetup, ScenarioRunner, ScenarioRuns
 from storage import AgentStore, CallLog, ConversationStore, FeedbackStore, ScenarioStore
 from tools.scheduling import SlotCalendar, scheduling_tools
 
@@ -40,7 +40,7 @@ def live_copilot(root):
         calls=CallLog(root),
         feedback=FeedbackStore(root),
         scenarios=ScenarioStore(root),
-        runner=ScenarioRunner(fresh_tools, client, "gpt-5.4", "gpt-5.4-mini"),
+        runs=ScenarioRuns(ScenarioStore(root), ScenarioRunner(fresh_tools, client, "gpt-5.4", "gpt-5.4-mini")),
         catalog=scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28))),
     )
     model = os.environ.get("COPILOT_MODEL", "gpt-5.5")
