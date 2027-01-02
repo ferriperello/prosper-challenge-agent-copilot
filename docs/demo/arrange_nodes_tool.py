@@ -9,6 +9,7 @@
 # It changes nothing in the graph. It writes positions into the proposal's `layout`, so
 # the cards move on the canvas for review, and Accept saves them.
 
+        # DEMO ONLY: take this block out after the demo with `git restore backend/copilot/tools.py`.
         # A function defined inside `__init__` is a closure: it can use `self` without
         # taking it as an argument. `async def` lets the round's event loop run it.
         async def arrange_nodes(cells: list[dict]) -> dict:

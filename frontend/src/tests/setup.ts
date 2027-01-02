@@ -26,6 +26,12 @@ window.DOMMatrixReadOnly = DOMMatrixReadOnlyStub as unknown as typeof DOMMatrixR
 // worklet as soon as it's imported. No test plays audio.
 URL.createObjectURL = vi.fn(() => 'blob:stub');
 
+// jsdom has no canvas and logs "Not implemented" on each getContext call; a module
+// that measures text calls it. Returning null is what a browser with no canvas does.
+HTMLCanvasElement.prototype.getContext = vi.fn(
+  () => null,
+) as typeof HTMLCanvasElement.prototype.getContext;
+
 // One MSW server for every test; each test adds its handlers with `server.use(...)`.
 export const server = setupServer();
 

@@ -14,6 +14,7 @@
 # Run:  python bot.py   then open http://localhost:7860/client
 #
 
+import inspect
 import os
 from datetime import date
 from pathlib import Path
@@ -36,6 +37,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from api import create_call_router, create_router, create_scenario_router
 from api.copilot_routes import create_copilot_router
+import copilot.tools
 from copilot import CopilotDeps, CopilotService, RoundFeed
 from runtime import CallCore, choose_agent
 from scenarios import CalendarSetup, ScenarioRunner
@@ -194,4 +196,13 @@ if __name__ == "__main__":
     app.include_router(create_scenario_router(STORE, SCENARIOS, RUNNER, TOOLS.keys()))
     app.include_router(create_call_router(CALLS, FEEDBACK))
     app.include_router(create_copilot_router(COPILOT))
+
+    # The demo pastes the `arrange_nodes` tool into copilot/tools.py. Warn while it's
+    # there, so it's taken out before a commit. `inspect.getsource` reads a module's
+    # source file as one string.
+    if "arrange_nodes" in inspect.getsource(copilot.tools):
+        logger.warning(
+            "backend/copilot/tools.py holds the demo's arrange_nodes tool. "
+            "It's for the demo only: take it out with `git restore backend/copilot/tools.py`."
+        )
     main()

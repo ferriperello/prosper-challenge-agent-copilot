@@ -101,7 +101,7 @@ You should see: no tool call that changes anything, and no proposal. It says it 
 ### 10. A developer adds the tool
 
 Wait until no round is running. Then:
-1. Open `docs/demo/arrange_nodes_tool.py` and copy every line below its header comment, starting at the indented comment `# A function defined inside ...`.
+1. Open `docs/demo/arrange_nodes_tool.py` and copy every line below its header comment, starting at the indented line `# DEMO ONLY: ...`.
 2. Open `backend/copilot/tools.py`. In `CopilotTools.__init__`, find the line `        self._register_scenarios()` (line 93). Put the cursor at the start of line 94, the blank line after it, and paste. The block is already indented to sit inside `__init__`.
 3. Restart the backend, which doesn't reload code: `Ctrl+C` in the `make dev` terminal, then `make dev` again. The conversation is stored, so the chat is still there.
 
@@ -129,4 +129,4 @@ While the round in step 12 runs, close the tab, wait a few seconds, and open the
 
 ## After the demo
 
-To run the demo again, or before you commit, take the pasted block out: `git restore backend/copilot/tools.py`, then restart the backend, which only drops the tool on a restart. The repo ships without the tool on purpose, so that step 9 shows the Copilot lacking it; left in, the next run would arrange the cards at once, and a commit could ship it (`backend/tests/test_demo_paste.py` fails while `tools.py` holds the block, to catch that). To start from the seed again, stop the backend and delete `backend/data/` too.
+To run the demo again, or before you commit, take the pasted block out: `git restore backend/copilot/tools.py`, then restart the backend, which only drops the tool on a restart. The repo ships without the tool on purpose, so that step 9 shows the Copilot lacking it; left in, the next run would arrange the cards at once, and a commit could ship it (the backend logs a warning at startup, and `backend/tests/test_demo_paste.py` fails, while `tools.py` holds the block, to catch that). To start from the seed again, stop the backend and delete `backend/data/` too.
