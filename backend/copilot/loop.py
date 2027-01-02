@@ -23,6 +23,15 @@ from .tools import CopilotTools, Publish
 # Copilot for a summary of where it stopped, and the proposal stays as it is.
 MAX_STEPS = 60
 
+# Tool results of earlier rounds longer than this many characters are replaced by
+# `TRIMMED_OUTPUT` when a new round starts. An edit's issues fit; a graph dump doesn't.
+MAX_EARLIER_OUTPUT = 2000
+TRIMMED_NOTE = (
+    "This result, from an earlier message, was removed to keep the conversation short. "
+    "Call the tool again if you need it."
+)
+TRIMMED_OUTPUT = json.dumps({"trimmed": TRIMMED_NOTE})
+
 INSTRUCTIONS = (Path(__file__).parent / "prompt.md").read_text()
 
 LIMIT_NOTE = (
@@ -49,6 +58,7 @@ async def run_round(
     Each step is published, appended to `conversation`, and saved, so a reload sees it.
     """
     _answer_open_calls(conversation.items)
+    _trim_earlier_outputs(conversation.items)
     conversation.items.append({"role": "user", "content": message})
     steps: list[ToolStep] = []
     text = ""
@@ -126,6 +136,18 @@ def _answer_open_calls(items: list[dict]) -> None:
         if item.get("type") == "function_call" and item["call_id"] not in answered:
             output = {"error": "The round stopped before this tool finished."}
             items.append({"type": "function_call_output", "call_id": item["call_id"], "output": json.dumps(output)})
+
+
+def _trim_earlier_outputs(items: list[dict]) -> None:
+    """Shorten the long tool results of earlier rounds, before a new round starts.
+
+    Every step sends the whole conversation back, so old graph dumps and transcripts
+    would be paid for again on every step of every later round, and a long conversation
+    would outgrow the model's context. The current round's results stay whole.
+    """
+    for item in items:
+        if item.get("type") == "function_call_output" and len(item["output"]) > MAX_EARLIER_OUTPUT:
+            item["output"] = TRIMMED_OUTPUT
 
 
 def _as_input(item: Any) -> dict:

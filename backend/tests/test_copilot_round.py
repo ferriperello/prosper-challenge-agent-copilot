@@ -251,6 +251,27 @@ def test_a_round_answers_a_tool_call_an_earlier_round_left_open(root, deps):
     assert sent[-1] == {"role": "user", "content": "Hello again"}
 
 
+def test_a_round_trims_the_long_results_of_earlier_rounds(root, deps):
+    client = scripted([message("Hi.")])
+    copilot = service(root, deps, client)
+    conversation = copilot.current("scheduler")
+    graph = json.dumps({"graph": deps.agents.get_draft("scheduler")})
+    conversation.items = [
+        {"type": "function_call", "call_id": "c1", "name": "get_graph", "arguments": "{}"},
+        {"type": "function_call_output", "call_id": "c1", "output": graph},
+        {"type": "function_call", "call_id": "c2", "name": "call_stats", "arguments": "{}"},
+        {"type": "function_call_output", "call_id": "c2", "output": '{"calls": 12}'},
+    ]
+    ConversationStore(root).save("scheduler", conversation.model_dump(mode="json"))
+    assert len(graph) > loop.MAX_EARLIER_OUTPUT
+
+    run_round(copilot, "Hello again")
+
+    sent = client.responses.create.call_args.kwargs["input"]
+    outputs = {i["call_id"]: i["output"] for i in sent if i.get("type") == "function_call_output"}
+    assert outputs == {"c1": loop.TRIMMED_OUTPUT, "c2": '{"calls": 12}'}
+
+
 def test_a_round_stopped_by_a_restart_reads_as_failed(root, deps):
     copilot = service(root, deps, scripted())
     conversation = copilot.current("scheduler")
