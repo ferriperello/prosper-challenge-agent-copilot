@@ -84,7 +84,7 @@ browser (React editor)                      backend (one Python process)
 | When issues show | The issues strip is always current. The canvas stays clean while you edit, and marks appear only when Save or a call is refused. A mark clears as soon as its issue is gone. | You can be mid-edit without a canvas full of red. When it matters, the fault is pointed at. |
 | Editor state | A Zustand store holds the graph in the backend's agent format. React Flow's nodes and edges are derived from it. TanStack Query holds server data. | The agent format is what the validator, the bot and the Copilot use, so it is the editor's truth too. A Copilot edit becomes a single replace of the graph. |
 | UI stack | MUI, file-based TanStack Router, TanStack Query, and an API client generated from FastAPI's OpenAPI description | A familiar stack is the fastest path. The generated client removes a class of bugs where the UI and the Python routes disagree. |
-| Tools | A small catalog of tools that run without leaving the node: `check_availability` and `book_slot`, over an in-memory calendar. A node lists the tools it may use by name. | Scheduling is the main use case, so Phase 2 will use both. Tools are built by engineers and chosen per node, so neither the user nor the Copilot can invent one that doesn't exist. |
+| Tools | A small catalog of tools that run without leaving the node: `check_availability` and `book_slot`, over an in-memory calendar; Phase 2 adds `find_booking` and `cancel_booking`, for cancelling and rescheduling. A node lists the tools it may use by name. | Scheduling is the main use case, so Phase 2 will use both. Tools are built by engineers and chosen per node, so neither the user nor the Copilot can invent one that doesn't exist. |
 | Docker | Not used for development. Production is described below. | WebRTC media over UDP inside containers on macOS would put the live demo at risk. |
 
 ### Live node tracking
@@ -119,14 +119,14 @@ Validating in the browser instead was rejected for two reasons:
 | No authentication, rate limits or graph size limit | One local user | All three, on every route |
 | One editor at a time, no conflict handling between tabs | One local user | Version checks on save, or live collaborative editing |
 | The calendar is in memory, shared by all calls, and reset on restart | Bookings stay visible across calls with no real system | The clinic's scheduling system, behind the same tools |
-| Only two tools, from a fixed catalog | Scheduling is the main use case, and the scope stays small | A catalog of integrations built by engineers |
+| Only two tools, from a fixed catalog (Phase 2 adds two more) | Scheduling is the main use case, and the scope stays small | A catalog of integrations built by engineers |
 | Tool arguments and results are sent to the browser in full | The transcript shows what the agent did | Report only to authorised editor sessions, and redact patient data per tool |
 | Docker isn't part of the run steps | WebRTC over UDP inside containers on macOS risks the live demo | Containers, as below |
 
 ### Out of scope
 
 Each item is a deliberate cut:
-- **Tools:** only `check_availability` and `book_slot`. Global tools, available in every node, aren't supported.
+- **Tools:** only `check_availability` and `book_slot` (Phase 2 adds `find_booking` and `cancel_booking`). Global tools, available in every node, aren't supported.
 - **Versions:** no browsing, comparing or restoring old versions. A call runs the draft or the latest saved version, nothing older.
 - **Users:** no authentication, no multiple users, no handling of conflicting edits from several tabs.
 - **One process:** the editor API isn't split from the voice workers.
