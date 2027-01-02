@@ -13,7 +13,6 @@ from typing import Any
 from loguru import logger
 from pydantic import ValidationError
 
-from agent_builder import AgentGraph
 from agent_builder.tool import Tool
 from scenarios import ScenarioRuns
 from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore
@@ -21,7 +20,7 @@ from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore
 from .conversation import Conversation
 from .edits import EditError
 
-# `_object`, `_issues` and `ToolError` are here for a tool pasted into this file.
+# `_object`, `_issues`, `ToolError` and `draft_of` are here for a tool pasted into this file.
 from .tool_groups import (  # noqa: F401
     EditTools,
     ProposeTools,
@@ -88,9 +87,6 @@ class CopilotTools:
 
     def _register(self, name: str, description: str, parameters: dict, handler: Callable[..., Awaitable[Any]]):
         self._tools[name] = (description, parameters, handler)
-
-    def _draft(self) -> AgentGraph:
-        return draft_of(self.deps.agents, self.agent_id)
 
     def _register_reads(self) -> None:
         deps = self.deps

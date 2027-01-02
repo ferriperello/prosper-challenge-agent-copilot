@@ -102,7 +102,7 @@ You should see: no tool call that changes anything, and no proposal. It says it 
 
 Wait until no round is running. Then:
 1. Open `docs/demo/arrange_nodes_tool.py` and copy every line below its header comment, starting at the indented line `# DEMO ONLY: ...`.
-2. Open `backend/copilot/tools.py`. In `CopilotTools.__init__`, find the line `        self._register_scenarios()` (line 64). Put the cursor at the start of line 65, the blank line after it, and paste. The block is already indented to sit inside `__init__`.
+2. Open `backend/copilot/tools.py`. In `CopilotTools.__init__`, find the line `        self._register_scenarios()` (line 63). Put the cursor at the start of line 64, the blank line after it, and paste. The block is already indented to sit inside `__init__`.
 3. Restart the backend, which doesn't reload code: `Ctrl+C` in the `make dev` terminal, then `make dev` again. The conversation is stored, so the chat is still there.
 
 ### 11. Asking again

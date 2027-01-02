@@ -13,7 +13,7 @@
         # A function defined inside `__init__` is a closure: it can use `self` without
         # taking it as an argument. `async def` lets the round's event loop run it.
         async def arrange_nodes(cells: list[dict]) -> dict:
-            proposal = self.conversation.open_proposal(self._draft())
+            proposal = self.conversation.open_proposal(draft_of(self.deps.agents, self.agent_id))
             names = {node.name for node in proposal.graph.nodes}
             unknown = [cell["node"] for cell in cells if cell["node"] not in names]
             if unknown:
