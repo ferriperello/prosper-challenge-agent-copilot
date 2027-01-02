@@ -85,11 +85,16 @@ export function followRound(agentId: string, after: number, handlers: FollowHand
         handlers.onLost();
         return;
       }
-      const event = {
-        id: Number(message.lastEventId),
-        type,
-        data: JSON.parse(message.data),
-      } as CopilotEvent;
+      let data: unknown;
+      try {
+        data = JSON.parse(message.data);
+      } catch {
+        // An event we can't read ends this stream like a drop; the dock then loads again.
+        source.close();
+        handlers.onLost();
+        return;
+      }
+      const event = { id: Number(message.lastEventId), type, data } as CopilotEvent;
       if (isEnding(type)) source.close();
       handlers.onEvent(event);
     });

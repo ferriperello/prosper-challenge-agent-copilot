@@ -17,6 +17,7 @@ import {
 import type { CopilotEvent } from './copilot.types';
 import { applyEvent, emptyRound } from './copilot-feed';
 import { drop, emit, type Source, stubEventSource } from './event-source.mock';
+import { retryDelay } from './live-round';
 import { describeStep } from './step-label';
 
 const api = 'http://localhost:7860';
@@ -108,6 +109,12 @@ describe('the live round', () => {
       data: { message: 'rate limited' },
     });
     expect(round).toMatchObject({ ended: true, error: 'rate limited' });
+  });
+});
+
+describe('following again after a drop', () => {
+  it('goes at once after one drop, then waits longer each time, up to 30 s', () => {
+    expect([1, 2, 3, 4, 7, 20].map(retryDelay)).toEqual([0, 1000, 2000, 4000, 30_000, 30_000]);
   });
 });
 
@@ -267,6 +274,19 @@ describe('copilot dock', () => {
     await waitFor(() => expect(sources).toHaveLength(2));
     expect(sources[0].close).toHaveBeenCalled();
     expect(sources[1].url).toBe(`${api}/agents/scheduler/copilot/events?after=7`);
+  });
+
+  it('follows again when an event can’t be read', async () => {
+    server.use(...copilotHandlers(running({ ...emptyConversation, turns: [question] })));
+    renderApp('/agents/scheduler');
+
+    await waitFor(() => expect(sources).toHaveLength(1));
+    act(() =>
+      sources[0].listeners.text(new MessageEvent('text', { data: '{not json', lastEventId: '3' })),
+    );
+
+    await waitFor(() => expect(sources).toHaveLength(2));
+    expect(sources[0].close).toHaveBeenCalled();
   });
 
   it('starts a new conversation', async () => {

@@ -6,6 +6,12 @@ import { applyEvent, emptyRound, followRound } from './copilot-feed';
 
 // How often, at most, an edit during a round loads the proposal again.
 export const PROPOSAL_REFRESH_MS = 1000;
+export const RETRY_MAX_MS = 30_000;
+
+// The wait before following again after `drops` drops in a row: none after the first, then
+// 1 s, 2 s, 4 s… up to 30 s, so a backend that's down isn't asked again at once, forever.
+export const retryDelay = (drops: number) =>
+  drops <= 1 ? 0 : Math.min(1000 * 2 ** (drops - 2), RETRY_MAX_MS);
 
 // Calls `run` at once, then at most once per `ms`: a call inside the wait runs once at its end.
 function throttle(run: () => void, ms: number) {
@@ -46,6 +52,8 @@ export function useLiveRound(agentId: string): LiveRound | null {
   // Bumped when the stream drops mid-round, to follow again from the last event.
   const [attempt, setAttempt] = useState(0);
   const lastId = useRef(0);
+  // Drops since the last event.
+  const drops = useRef(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs it after a drop.
   useEffect(() => {
@@ -56,8 +64,10 @@ export function useLiveRound(agentId: string): LiveRound | null {
     }
     const reload = () => queryClient.invalidateQueries({ queryKey: conversationKey(agentId) });
     const reloadSoon = throttle(reload, PROPOSAL_REFRESH_MS);
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const stop = followRound(agentId, lastId.current, {
       onEvent: (event) => {
+        drops.current = 0;
         lastId.current = event.id;
         setLive((round) => applyEvent(round ?? emptyRound(), event));
         if (event.type === 'edit') reloadSoon.call();
@@ -67,11 +77,16 @@ export function useLiveRound(agentId: string): LiveRound | null {
         }
       },
       onLost: () => {
-        void reload().then(() => setAttempt((n) => n + 1));
+        drops.current += 1;
+        retry = setTimeout(
+          () => void reload().then(() => setAttempt((n) => n + 1)),
+          retryDelay(drops.current),
+        );
       },
     });
     return () => {
       reloadSoon.cancel();
+      clearTimeout(retry);
       stop();
     };
   }, [agentId, running, attempt, queryClient]);
