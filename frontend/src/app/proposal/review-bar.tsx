@@ -1,6 +1,6 @@
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import type { Layout } from 'app/editor';
 import type { ProposalView } from 'client/types.gen';
-import type { Layout } from '../editor/editor.types';
 import { proposalResults } from './changes';
 import { changeCount } from './changes-panel';
 import { useAcceptMutation, useDiscardMutation } from './proposal.client';

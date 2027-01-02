@@ -1,10 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { conversationKey } from 'app/copilot';
-import { useEditorStore } from 'app/editor';
+import { type Layout, useEditorStore } from 'app/editor';
 import { getAgentQueryKey, listScenariosQueryKey } from 'client/@tanstack/react-query.gen';
 import { acceptProposal, discardProposal } from 'client/sdk.gen';
 import type { ConversationView, ProposalView } from 'client/types.gen';
-import type { Layout } from '../editor/editor.types';
 
 // A refusal (409) comes back as an error with the backend's reason, such as a draft that
 // changed since the proposal was made.

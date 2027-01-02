@@ -1,6 +1,5 @@
+import { autoLayout, CARD, edgeKey, type Layout, nodesOf } from 'app/editor';
 import type { AgentGraph, ProposalView } from 'client/types.gen';
-import { edgeKey, type Layout, nodesOf } from '../editor/editor.types';
-import { autoLayout, CARD } from '../editor/layout';
 import { changeRows } from './changes';
 import { base, proposal } from './proposal.mock';
 import { reviewGraph } from './review';

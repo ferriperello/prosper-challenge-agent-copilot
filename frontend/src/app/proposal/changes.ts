@@ -1,5 +1,5 @@
+import { END, edgeKey, type NodeId, nodesOf, type Selection, START } from 'app/editor';
 import type { EdgeChange, NodeChange, ProposalView } from 'client/types.gen';
-import { END, edgeKey, type NodeId, nodesOf, type Selection, START } from '../editor/editor.types';
 import { fieldLabel } from './field-diff';
 import type { ReviewGraph } from './review';
 

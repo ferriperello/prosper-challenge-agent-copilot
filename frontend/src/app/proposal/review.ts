@@ -1,17 +1,19 @@
-import type { NodeChange, ProposalView } from 'client/types.gen';
 import {
+  autoLayout,
+  CARD,
   type Change,
   type ChangeMarks,
   edgeKey,
   edgesOf,
+  freeSpot,
   type Graph,
   type GraphNode,
   type Layout,
   type NodeId,
   nodesOf,
   type Position,
-} from '../editor/editor.types';
-import { autoLayout, CARD, freeSpot } from '../editor/layout';
+} from 'app/editor';
+import type { NodeChange, ProposalView } from 'client/types.gen';
 
 // What the canvas draws while a proposal is open: the proposal's graph, plus the nodes
 // and edges it removed, each node and edge marked with its change.

@@ -1,9 +1,15 @@
 import { Box, Chip, Stack, Typography } from '@mui/material';
 import { CopilotText } from 'app/copilot';
-import { useEditorStore } from 'app/editor';
+import {
+  CHANGE_COLORS,
+  type Change,
+  edgeKey,
+  edgesOf,
+  functionOf,
+  nodesOf,
+  useEditorStore,
+} from 'app/editor';
 import type { FieldChange, ProposalView } from 'client/types.gen';
-import { type Change, edgeKey, edgesOf, functionOf, nodesOf } from '../editor/editor.types';
-import { CHANGE_COLORS } from '../editor/node-card';
 import { asText, FieldDiff } from './field-diff';
 import type { ReviewGraph } from './review';
 

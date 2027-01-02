@@ -1,13 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEditorStore } from 'app/editor';
+import { nodesOf, useEditorStore } from 'app/editor';
 import type { AgentDetail, ConversationView } from 'client/types.gen';
 import { HttpResponse, http } from 'msw';
 import { renderApp } from 'tests/render-app';
 import { server } from 'tests/setup';
 import { copilotHandlers, emptyConversation, question } from '../copilot/copilot.mock';
 import { emit, type Source, stubEventSource } from '../copilot/event-source.mock';
-import { nodesOf } from '../editor/editor.types';
 import { scenariosHandlers } from '../scenarios/scenarios.mock';
 import { base, MOVE_ON_TEXT, proposal, proposed } from './proposal.mock';
 

@@ -7,9 +7,8 @@ import {
   ListSubheader,
   Typography,
 } from '@mui/material';
-import { useEditorStore } from 'app/editor';
+import { CHANGE_COLORS, useEditorStore } from 'app/editor';
 import type { ProposalView } from 'client/types.gen';
-import { CHANGE_COLORS } from '../editor/node-card';
 import { changeRows, proposalResults } from './changes';
 import type { ReviewGraph } from './review';
 
