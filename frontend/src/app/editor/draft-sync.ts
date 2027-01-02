@@ -29,16 +29,11 @@ const leaving = new Map<string, Promise<void>>();
 export const pendingSave = (agentId: string): Promise<void> =>
   leaving.get(agentId) ?? Promise.resolve();
 
-// Keeps the backend's draft in step with the editor store:
-// - autosave: every 30 s while the graph or layout changed, sending only what changed;
-// - flush: sends the pending draft at once, before Save, a test call or a Copilot request;
-// - live validation: 1 s after the last graph change, the issues refresh;
-// - Save: flush, then save a version; a refusal marks the faulty nodes and edges.
-// Changes are found by identity: every store action replaces the graph or layout it edits.
-// Issues for a graph that changed since it was sent are dropped; a newer answer follows.
+// Keeps the backend's draft in step with the editor store: autosave, flush, live validation and Save.
 export class DraftSync {
-  // What the backend's draft holds, as far as this sync knows.
-  private sent: Snapshot;
+  // What the backend's draft holds, as far as this sync knows: at first, the store as it
+  // is when the sync is made, right after the editor loaded the draft.
+  private sent: Snapshot = current();
   // Draft saves run one after another, so an older body never lands after a newer one.
   private queue: Promise<void> = Promise.resolve();
   private saving = false;
@@ -51,13 +46,9 @@ export class DraftSync {
   constructor(
     private readonly agentId: string,
     private readonly api: DraftApi,
-  ) {
-    this.sent = current();
-  }
+  ) {}
 
-  // Starts from the store as it is now, which is taken to match the backend's draft.
   start(): void {
-    this.sent = current();
     this.showStatus();
     this.unsubscribe = useEditorStore.subscribe((state, prev) => {
       if (state.graph !== prev.graph) this.scheduleValidation();

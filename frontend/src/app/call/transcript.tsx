@@ -39,8 +39,9 @@ export function Transcript() {
         </Typography>
       ) : (
         <Stack sx={{ gap: 1.5 }}>
-          {messages.map((message) => (
-            <Line key={`${message.role}-${message.createdAt}`} message={message} />
+          {messages.map((message, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the transcript only grows at the end, and two lines can share a time.
+            <Line key={index} message={message} />
           ))}
         </Stack>
       )}
@@ -63,8 +64,9 @@ function Line({ message }: { message: ConversationMessage }) {
   if (message.role !== 'user' && message.role !== 'assistant') return null;
   return (
     <SpeechLine speaker={message.role === 'user' ? 'You' : 'Agent'}>
-      {message.parts.map((part) => (
-        <span key={part.createdAt}>{partText(part)} </span>
+      {message.parts.map((part, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: as above, for the parts of one line.
+        <span key={index}>{partText(part)} </span>
       ))}
     </SpeechLine>
   );

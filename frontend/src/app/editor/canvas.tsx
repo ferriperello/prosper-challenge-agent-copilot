@@ -51,10 +51,6 @@ export interface CanvasView {
   changes: ChangeMarks;
 }
 
-// The React Flow canvas. It draws what the store holds and turns every gesture into a
-// store action: React Flow never owns the graph. Read-only, it still pans, zooms and
-// selects, but nothing moves, connects, is added or is deleted. `versions` are the
-// agent's saved versions, which the calls overlay counts.
 // The edges a delete removes for themselves. The edges of a deleted card are `deleteNode`'s:
 // it keeps the ones into a name another node still has.
 export const ownEdges = <E extends Edge>(edges: E[], deletedNodes: { id: string }[]) => {
@@ -62,6 +58,7 @@ export const ownEdges = <E extends Edge>(edges: E[], deletedNodes: { id: string 
   return edges.filter((edge) => !gone.has(edge.source) && !gone.has(edge.target));
 };
 
+// The React Flow canvas: it draws the store, and turns each gesture into a store action.
 export function Canvas({
   agentId,
   versions,

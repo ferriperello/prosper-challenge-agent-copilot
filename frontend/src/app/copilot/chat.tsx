@@ -16,20 +16,31 @@ interface ChatProps {
   onOpenRun: OpenRun;
 }
 
+// How close to the bottom, in pixels, still counts as reading the newest line.
+const NEAR_BOTTOM_PX = 48;
+
 // The conversation: stored turns, then the live round while one runs. It keeps the
-// newest line in view.
+// newest line in view, unless you scrolled up to read.
 export function Chat({ turns, live, onOpenRun }: ChatProps) {
   const scroller = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
 
   // `turns` and `live` change on every new turn, step and piece of text.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on each change.
   useEffect(() => {
     const element = scroller.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    if (element && following.current) element.scrollTop = element.scrollHeight;
   }, [turns, live]);
 
+  const onScroll = () => {
+    const element = scroller.current;
+    if (!element) return;
+    following.current =
+      element.scrollHeight - element.scrollTop - element.clientHeight < NEAR_BOTTOM_PX;
+  };
+
   return (
-    <Box ref={scroller} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2 }}>
+    <Box ref={scroller} onScroll={onScroll} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2 }}>
       {turns.length === 0 && !live ? (
         <Typography variant="body2" color="text.secondary">
           Ask what's wrong with the calls, ask for a change, or paste guidelines to build the agent
@@ -37,12 +48,14 @@ export function Chat({ turns, live, onOpenRun }: ChatProps) {
         </Typography>
       ) : (
         <Stack sx={{ gap: 2 }}>
-          {turns.map((turn) =>
+          {turns.map((turn, index) =>
             turn.role === 'user' ? (
-              <UserLine key={turn.at} text={turn.text} />
+              // biome-ignore lint/suspicious/noArrayIndexKey: turns only grow at the end, and two can share a second.
+              <UserLine key={index} text={turn.text} />
             ) : (
               <CopilotTurn
-                key={turn.at}
+                // biome-ignore lint/suspicious/noArrayIndexKey: as above.
+                key={index}
                 steps={turn.steps ?? []}
                 text={turn.text}
                 onOpenRun={onOpenRun}

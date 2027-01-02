@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEditorStore } from 'app/editor';
 import type { AgentDetail, AgentGraph, ConversationView } from 'client/types.gen';
@@ -261,6 +261,30 @@ describe('copilot dock', () => {
     await waitFor(() => expect(sources).toHaveLength(1));
     emit(sources[0], 1, 'tool_call', { call_id: 'c1', tool: 'call_stats', arguments: {} });
     expect(await screen.findByText('Read the call funnel …')).toBeVisible();
+  });
+
+  it('keeps your place in the chat when you scrolled up to read', async () => {
+    // jsdom lays nothing out, so the chat's sizes are set by hand.
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    server.use(...copilotHandlers(running({ ...emptyConversation, turns: [question] })));
+    renderApp('/agents/scheduler');
+
+    await waitFor(() => expect(sources).toHaveLength(1));
+    emit(sources[0], 1, 'text', { delta: 'Looking at the calls.' });
+    // The chat's scrolling box is the line's nearest ancestor scrolled to the bottom.
+    let chat: HTMLElement | null = await screen.findByText(/Looking at the calls/);
+    while (chat && chat.scrollTop !== 900) chat = chat.parentElement;
+    if (!chat) throw new Error('the chat never scrolled to the newest line');
+
+    chat.scrollTop = 100;
+    fireEvent.scroll(chat);
+    emit(sources[0], 2, 'text', { delta: ' Most stop at offer_times.' });
+
+    expect(await screen.findByText(/Most stop at offer_times/)).toBeVisible();
+    expect(chat.scrollTop).toBe(100);
+    height.mockRestore();
+    vi.restoreAllMocks();
   });
 
   it('follows again from the last event after the stream drops', async () => {

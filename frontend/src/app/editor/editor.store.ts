@@ -15,12 +15,7 @@ import {
 } from './editor.types';
 import { autoLayout, freeSpot } from './layout';
 
-// The editor's working copy of one agent. The backend stays the source of truth:
-// `load` fills the store from GET /agents/{id}, and autosave sends it back.
-// Every edit goes through an action, and each action keeps the graph consistent:
-// a rename follows into edge targets, `initial_node` and the layout.
-// Actions replace only the objects along the changed path, so components that
-// select an unchanged node or edge don't re-render.
+// The editor's working copy of one agent; every edit is an action that keeps the graph consistent.
 export interface EditorState {
   agentId: string | null;
   graph: Graph;
