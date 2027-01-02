@@ -34,6 +34,10 @@ export function ReviewBar({ agentId, proposal, running, layout }: ReviewBarProps
       ? [
           `Copilot proposal: ${plural(changeCount(proposal), 'change')}`,
           results.length > 0 && `${passed} of ${results.length} scenarios pass`,
+          // An edit drops the scores of the graph before it, so none means untested.
+          results.length === 0 &&
+            changeCount(proposal) > 0 &&
+            'no scenarios run since the last change',
         ]
           .filter(Boolean)
           .join(' · ')

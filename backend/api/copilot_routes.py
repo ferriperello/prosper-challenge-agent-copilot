@@ -20,7 +20,7 @@ from fastapi.responses import StreamingResponse
 
 from copilot.working_copy import WorkingCopy
 from copilot.conversation import Conversation
-from copilot.service import CopilotService, DraftChanged, NoProposal, RoundRunning
+from copilot.service import CopilotService, DraftChanged, IssueGone, NoProposal, ProposalHasErrors, RoundRunning
 from storage import UnknownAgentError
 
 from .copilot_models import ConversationView, MessageRequest, ProposalView
@@ -115,4 +115,10 @@ def _errors():
     except DraftChanged:
         raise HTTPException(
             status_code=409, detail="The draft changed since the proposal was made; discard it and ask again."
+        )
+    except ProposalHasErrors:
+        raise HTTPException(status_code=409, detail="The proposal has errors; ask the Copilot to fix them.")
+    except IssueGone:
+        raise HTTPException(
+            status_code=409, detail="A flagged issue the proposal addresses no longer exists; discard it and ask again."
         )

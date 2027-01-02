@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from loguru import logger
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from agent_builder import has_errors
@@ -111,6 +112,11 @@ class CopilotTools:
         # A wrong argument name or shape, an edit that can't apply, an unknown id.
         except (ToolError, EditError, ValidationError, LookupError, TypeError) as error:
             return {"error": str(error) or type(error).__name__}
+        # Anything else is our failure, such as a storage error. It still comes back as a
+        # result: a tool call with no output would make OpenAI refuse every later round.
+        except Exception as error:
+            logger.exception(f"Copilot tool {name} failed")
+            return {"error": f"The tool failed: {error or type(error).__name__}"}
 
     def _register(self, name: str, description: str, parameters: dict, handler: Callable[..., Awaitable[Any]]):
         self._tools[name] = (description, parameters, handler)
@@ -229,7 +235,7 @@ class CopilotTools:
             proposal = self._proposal()
             copy = self._working_copy(proposal)
             issues = copy.edit(edit)
-            proposal.graph = copy.graph
+            proposal.change_graph(copy.graph)
             changes = copy.diff().model_dump(exclude_defaults=True)
             await self.publish("edit", {"diff": changes, "issues": _issues(issues)})
             return {"applied": op, "issues": _issues(issues)}
@@ -306,11 +312,7 @@ class CopilotTools:
         existing = next((s for s in proposal.scenarios if s["name"] == fields.get("name")), None)
         scenario_id = existing["id"] if existing else self._new_scenario_id(fields.get("name", ""))
         scenario = Scenario.model_validate({**fields, "id": scenario_id})
-        stored = scenario.model_dump(mode="json", exclude_defaults=True)
-        if existing:
-            proposal.scenarios[proposal.scenarios.index(existing)] = stored
-        else:
-            proposal.scenarios.append(stored)
+        proposal.put_scenario(scenario.model_dump(mode="json", exclude_defaults=True))
         return {"written": scenario_id}
 
     def _new_scenario_id(self, name: str) -> str:
@@ -388,9 +390,13 @@ class CopilotTools:
         unknown = [i for i in addresses or [] if i not in known]
         if unknown:
             raise ToolError(f"Unknown flagged issues: {unknown}. Known: {sorted(known)}.")
+        copy = self._working_copy(proposal)
+        issues = copy.issues()
+        if has_errors(issues):
+            return {"error": "The proposal has errors, so it can't be proposed: fix them first.", "issues": _issues(issues)}
         proposal.summary = summary
         proposal.addresses = addresses or []
-        changes = self._working_copy(proposal).diff().model_dump(exclude_defaults=True)
+        changes = copy.diff().model_dump(exclude_defaults=True)
         await self.publish("proposal_ready", {"summary": summary, "diff": changes})
         return {"proposed": True}
 

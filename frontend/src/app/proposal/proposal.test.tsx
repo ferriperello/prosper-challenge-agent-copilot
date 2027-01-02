@@ -69,6 +69,16 @@ describe('proposal review', () => {
     expect(draftNames()).not.toContain('find_booking');
   });
 
+  it('says when no scenario has run since the last change', async () => {
+    open({ ...proposed, proposal: { ...proposal, results: {} } });
+
+    expect(
+      within(await bar()).getByText(
+        'Copilot proposal: 4 changes · no scenarios run since the last change',
+      ),
+    ).toBeVisible();
+  });
+
   it('lists the changes, and shows a changed field before and after', async () => {
     open(proposed);
 

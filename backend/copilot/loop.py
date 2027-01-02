@@ -48,6 +48,7 @@ async def run_round(
 
     Each step is published, appended to `conversation`, and saved, so a reload sees it.
     """
+    _answer_open_calls(conversation.items)
     conversation.items.append({"role": "user", "content": message})
     steps: list[ToolStep] = []
     text = ""
@@ -111,6 +112,20 @@ async def _run_tool(call: Any, tools: CopilotTools, publish: Publish) -> ToolSte
     await publish("tool_result", {"call_id": call.call_id, "tool": call.name, "result": result})
     error = result.get("error") if isinstance(result, dict) else None
     return ToolStep(call_id=call.call_id, tool=call.name, arguments=arguments or {}, result=result, error=error)
+
+
+def _answer_open_calls(items: list[dict]) -> None:
+    """Give an output to every tool call a failed round left without one.
+
+    OpenAI refuses a conversation with a tool call that has no output, so without this
+    every round after the failure would fail too.
+    """
+    # A set comprehension: the call ids that already have an output.
+    answered = {item["call_id"] for item in items if item.get("type") == "function_call_output"}
+    for item in list(items):
+        if item.get("type") == "function_call" and item["call_id"] not in answered:
+            output = {"error": "The round stopped before this tool finished."}
+            items.append({"type": "function_call_output", "call_id": item["call_id"], "output": json.dumps(output)})
 
 
 def _as_input(item: Any) -> dict:

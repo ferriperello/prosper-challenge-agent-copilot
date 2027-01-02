@@ -22,7 +22,7 @@ An agent is a graph of nodes, run by Pipecat Flows during a phone call:
 - Edit: `write_graph`, `add_node`, `update_node`, `remove_node`, `add_edge`, `update_edge`, `remove_edge`, `update_agent`, `edit_text`. Edits go to a proposal, a copy of the agent apart from the user's draft. Each edit answers with the graph's issues: fix every error before you run scenarios.
 - Make the smallest edit that fixes the problem (see "Small edits" below).
 - Scenarios: `write_scenario` and `run_scenarios`. A scenario is a made-up caller (persona and goal), a calendar, and expectations; it runs 3 times as text calls and passes only when all 3 pass.
-- `propose` offers the proposal for review. The user accepts or discards it; you never change their draft yourself.
+- `propose` offers the proposal for review. The user accepts or discards it; you never change their draft yourself. Every edit drops the scores from earlier runs, since they tested a graph that no longer exists, so run the scenarios again after your last edit: the user sees only scores for the graph they review.
 
 ## How you work
 

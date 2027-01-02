@@ -13,7 +13,7 @@ You send a message; the Copilot answers it in a **round**, which runs as a backg
 
 - **`store=False`.** OpenAI keeps no conversation state between requests. The model's items (its encrypted reasoning, tool calls and results) are kept in the conversation's `items` and sent back on every step, with `include=["reasoning.encrypted_content"]`, so it reasons across the round. Everything the Copilot reads is still sent to OpenAI to be processed; what it reads of calls and flagged issues is redacted first ([calls.md](calls.md), "Redaction").
 - **At most 60 tool steps** (`MAX_STEPS`). At the limit, one last request with `tool_choice="none"` asks for a summary of where it stopped.
-- **A tool mistake is a result, not a crash.** An unknown tool, wrong arguments, a refused edit or an unknown id comes back as `{"error": ...}` for the Copilot to fix. A failed model request ends the round with `status: "error"`.
+- **A tool mistake is a result, not a crash.** An unknown tool, wrong arguments, a refused edit or an unknown id comes back as `{"error": ...}` for the Copilot to fix. Any other failure inside a tool, such as a storage error, comes back as `{"error": "The tool failed: ..."}` and is logged: OpenAI refuses a conversation with a tool call that has no output, so a missing output would break every later round. For the same reason, a round starts by answering any tool call an earlier, failed round left open. A failed model request ends the round with `status: "error"`.
 - **The conversation is saved after every step**, so a reload shows the finished steps of a running round.
 - **The model** is `COPILOT_MODEL` in `backend/.env`, `gpt-5.5` by default; it shares the OpenAI client with the scenario runner.
 
@@ -33,7 +33,7 @@ You send a message; the Copilot answers it in a **round**, which runs as a backg
 | `list_scenarios` | The agent's scenarios and the proposal's, with the proposal's latest results. |
 | `write_scenario` | Adds a scenario to the proposal, or replaces the proposal's scenario with the same name. |
 | `run_scenarios` | Runs scenarios (all, or `ids`) on the proposal's graph or the draft's (`on`), each 3 times; refused while the graph has errors. Results on the proposal are kept in it. Each result is short: the score, each failure once, and one failed transcript. |
-| `propose` | Marks the proposal ready with a `summary` and the flagged issues it `addresses`. |
+| `propose` | Marks the proposal ready with a `summary` and the flagged issues it `addresses`; refused while the graph has errors. |
 
 Schemas are generated from the pydantic models, with every `$ref` inlined. Strict mode is off, since the graph models allow extra keys.
 
@@ -49,13 +49,14 @@ The prompt's rules that shape what the user reviews:
 
 The Copilot's change, apart from your draft (`Proposal`, in `copilot/conversation.py`):
 - **Created on the round's first change**, an edit or a scenario, from the draft as it was then (`base`), and kept across rounds until you accept or discard it.
-- **Holds** the edited `graph`, its `renames`, the `scenarios` the Copilot wrote, their latest `results`, the `summary`, the flagged issues it `addresses`, and the card positions it moved (`layout`, by node name; no shipped tool writes it, the demo's pasted `arrange_nodes` does). The API adds its `diff` and `issues`.
-- **Accept** saves the graph as the draft, its `layout` over the stored layout (other positions stay), the new scenarios to the agent, and marks each addressed issue (`addressed: {at, conversation, summary}`). It's refused if the draft changed since `base`, so your edits are never overwritten; discard and ask again.
+- **Holds** the edited `graph`, its `renames`, the `scenarios` the Copilot wrote, their latest `results` on the graph as it stands, the `summary`, the flagged issues it `addresses`, and the card positions it moved (`layout`, by node name; no shipped tool writes it, the demo's pasted `arrange_nodes` does). The API adds its `diff` and `issues`.
+- **Results are only for the graph as it stands.** `Proposal.change_graph`, which every edit goes through, drops all results, and `put_scenario` drops the result of a scenario it rewrites. Moving cards doesn't touch the graph, so it keeps them. The review shows a changed proposal with no results as untested.
+- **Accept** saves the graph as the draft, its `layout` over the stored layout (other positions stay), the new scenarios to the agent, and marks each addressed issue (`addressed: {at, conversation, summary}`). It's refused if the draft changed since `base`, so your edits are never overwritten, if the graph has errors, or if an issue it addresses is gone. Every check runs before the first write, so a refused Accept changes nothing.
 - **Discard** drops it, scenarios included.
 - **New conversation** keeps the old conversation file, with any proposal in it.
 - Proposal runs call with `target: "proposal"`; text calls aren't written to the call log, so they never reach production data.
 - **Each result in `results` keeps the `run_id`** of the stored run it came from, so the editor's review opens it.
-- **Each `run_scenarios` is stored as a run** (`ScenarioStore`, like a run from the Scenarios tab), with progress saved after every call, and its id in the tool's result and in each `scenario_progress` event. The editor's chat opens it from there. A runner that breaks marks the stored run `error` and ends the round.
+- **Each `run_scenarios` is stored as a run** (`ScenarioStore`, like a run from the Scenarios tab), with progress saved after every call, and its id in the tool's result and in each `scenario_progress` event. The editor's chat opens it from there. A runner that breaks marks the stored run `error`, and the Copilot gets the failure as the tool's result.
 
 ## The live feed
 

@@ -9,12 +9,14 @@ from datetime import datetime, timezone
 from openai import AsyncOpenAI
 
 from api.models import AgentGraph
+from agent_builder import has_errors
 from storage import ConversationStore
 
 from .conversation import Conversation, Turn
 from .events import EventType, RoundFeed
 from .loop import run_round
 from .tools import CopilotDeps, CopilotTools
+from .working_copy import WorkingCopy
 
 
 class RoundRunning(Exception):
@@ -27,6 +29,14 @@ class NoProposal(Exception):
 
 class DraftChanged(Exception):
     """The draft changed since the proposal was made from it, so accepting would lose those edits."""
+
+
+class ProposalHasErrors(Exception):
+    """The proposal's graph has errors, so it can't become the draft."""
+
+
+class IssueGone(Exception):
+    """A flagged issue the proposal addresses no longer exists."""
 
 
 class CopilotService:
@@ -88,6 +98,12 @@ class CopilotService:
         draft = AgentGraph.model_validate(self.deps.agents.get_draft(agent_id))
         if draft.model_dump(exclude_none=True) != proposal.base.model_dump(exclude_none=True):
             raise DraftChanged()
+        # Every check runs before the first write, so Accept never stops half done.
+        if has_errors(WorkingCopy(proposal.graph, self.deps.catalog.keys()).issues()):
+            raise ProposalHasErrors()
+        known = {issue["id"] for issue in self.deps.feedback.list_feedback(agent_id)}
+        if any(issue_id not in known for issue_id in proposal.addresses):
+            raise IssueGone()
         self.deps.agents.save_draft(agent_id, proposal.graph.model_dump(exclude_none=True))
         if proposal.layout:
             # Only the cards it moved: every other position stays as the editor left it.

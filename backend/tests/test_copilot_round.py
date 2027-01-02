@@ -13,7 +13,7 @@ import pytest
 from copilot import loop
 from copilot.conversation import Conversation
 from copilot.events import RoundFeed
-from copilot.service import CopilotService, DraftChanged, NoProposal, RoundRunning
+from copilot.service import CopilotService, DraftChanged, IssueGone, NoProposal, ProposalHasErrors, RoundRunning
 from copilot.tools import CopilotTools
 from copilot_script import call, message, scripted, thought
 from storage import ConversationStore
@@ -208,6 +208,49 @@ def test_nothing_else_runs_while_a_round_runs(root, deps):
     asyncio.run(go())
 
 
+def test_accept_refuses_a_proposal_with_errors(root, deps):
+    copilot = proposed(root, deps)
+    conversation = copilot.current("scheduler")
+    graph = conversation.proposal.graph
+    conversation.proposal.graph = graph.model_copy(update={"nodes": [n for n in graph.nodes if n.name != "confirm"]})
+    ConversationStore(root).save("scheduler", conversation.model_dump(mode="json"))
+    before = deps.agents.get_draft("scheduler")
+
+    with pytest.raises(ProposalHasErrors):
+        copilot.accept("scheduler")
+    assert deps.agents.get_draft("scheduler") == before
+
+
+def test_accept_writes_nothing_when_an_issue_it_addresses_is_gone(root, deps):
+    copilot = proposed(root, deps)
+    conversation = copilot.current("scheduler")
+    conversation.proposal.addresses = ["no-goodbye-after-booking", "deleted-since"]
+    ConversationStore(root).save("scheduler", conversation.model_dump(mode="json"))
+    before = deps.agents.get_draft("scheduler")
+
+    with pytest.raises(IssueGone):
+        copilot.accept("scheduler")
+    assert deps.agents.get_draft("scheduler") == before
+    assert "caller-who-wants-to-move-an-appointment" not in [s["id"] for s in deps.scenarios.list_scenarios("scheduler")]
+    issue = next(i for i in deps.feedback.list_feedback("scheduler") if i["id"] == "no-goodbye-after-booking")
+    assert "addressed" not in issue
+
+
+def test_a_round_answers_a_tool_call_an_earlier_round_left_open(root, deps):
+    client = scripted([message("Hi.")])
+    copilot = service(root, deps, client)
+    conversation = copilot.current("scheduler")
+    conversation.items = [{"type": "function_call", "call_id": "c9", "name": "call_stats", "arguments": "{}"}]
+    ConversationStore(root).save("scheduler", conversation.model_dump(mode="json"))
+
+    run_round(copilot, "Hello again")
+
+    sent = client.responses.create.call_args.kwargs["input"]
+    output = next(i for i in sent if i.get("type") == "function_call_output")
+    assert output["call_id"] == "c9" and "stopped" in output["output"]
+    assert sent[-1] == {"role": "user", "content": "Hello again"}
+
+
 def test_a_round_stopped_by_a_restart_reads_as_failed(root, deps):
     copilot = service(root, deps, scripted())
     conversation = copilot.current("scheduler")
@@ -276,9 +319,10 @@ def test_a_copilot_run_that_breaks_is_stored_as_an_error(deps):
     deps.runner.run.side_effect = RuntimeError("caller model unavailable")
     tools = tools_for(deps)
     asyncio.run(tools.call("edit_text", FIX))
-    # A broken runner is ours, not the Copilot's mistake: it ends the round.
-    with pytest.raises(RuntimeError):
-        asyncio.run(tools.call("run_scenarios", {"ids": ["booking"]}))
+    # A broken runner is ours, not the Copilot's mistake, but it still comes back as a
+    # result, so the conversation can go on.
+    result = asyncio.run(tools.call("run_scenarios", {"ids": ["booking"]}))
+    assert result == {"error": "The tool failed: caller model unavailable"}
 
     (run,) = [r for r in deps.scenarios.list_runs("scheduler") if r["target"] == "proposal"]
     assert (run["status"], run["error"]) == ("error", "caller model unavailable")
@@ -290,6 +334,34 @@ def test_scenarios_refuse_a_graph_with_errors(deps):
     result = asyncio.run(tools.call("run_scenarios", {}))
     assert result["error"].startswith("The graph has errors") and result["issues"]
     deps.runner.run.assert_not_called()
+
+
+def test_an_edit_drops_the_results_of_the_graph_before_it(deps):
+    tools = tools_for(deps)
+    asyncio.run(tools.call("edit_text", FIX))
+    asyncio.run(tools.call("run_scenarios", {"ids": ["booking"]}))
+    assert "booking" in tools.conversation.proposal.results
+
+    asyncio.run(tools.call("update_agent", {"persona": "You are brief."}))
+    assert tools.conversation.proposal.results == {}
+
+
+def test_rewriting_a_scenario_drops_only_its_result(deps):
+    tools = tools_for(deps)
+    asyncio.run(tools.call("write_scenario", RESCHEDULE))
+    asyncio.run(tools.call("run_scenarios", {"ids": ["booking", "caller-who-wants-to-move-an-appointment"]}))
+
+    asyncio.run(tools.call("write_scenario", {**RESCHEDULE, "goal": "Move her appointment to Thursday."}))
+    assert list(tools.conversation.proposal.results) == ["booking"]
+    assert len(tools.conversation.proposal.scenarios) == 1
+
+
+def test_propose_refuses_a_graph_with_errors(deps):
+    tools = tools_for(deps)
+    asyncio.run(tools.call("remove_node", {"node": "confirm"}))
+    result = asyncio.run(tools.call("propose", {"summary": "Removes confirm."}))
+    assert result["error"].startswith("The proposal has errors") and result["issues"]
+    assert tools.conversation.proposal.summary is None
 
 
 def test_propose_refuses_unknown_flagged_issues(deps):

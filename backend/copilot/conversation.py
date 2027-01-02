@@ -43,7 +43,9 @@ class Proposal(BaseModel):
     base: AgentGraph
     graph: AgentGraph
     renames: Renames = Renames()
-    # The latest results of the scenarios run against `graph`, by scenario id.
+    # The latest results of the scenarios run against `graph`, by scenario id. Only
+    # results for the graph as it stands: `change_graph` and `put_scenario` drop the
+    # ones they make stale.
     results: dict[str, Any] = {}
     summary: str | None = None
     # Scenarios the Copilot wrote, part of the proposal like a pull request's tests:
@@ -54,6 +56,22 @@ class Proposal(BaseModel):
     # New card positions by node name, as `{x, y}`, for the nodes it moved. Shown on the
     # canvas while you review; Accept saves them into the agent's layout.
     layout: dict[str, dict[str, float]] = {}
+
+    def change_graph(self, graph: AgentGraph) -> None:
+        """Replace the graph. Every result was for the old graph, so all of them go."""
+        self.graph = graph
+        self.results = {}
+
+    def put_scenario(self, scenario: dict[str, Any]) -> None:
+        """Add a scenario, or replace the one with its id; a replaced scenario's result goes."""
+        # `enumerate` yields (index, item); `next(..., None)` takes the first match or None.
+        index = next((i for i, s in enumerate(self.scenarios) if s["id"] == scenario["id"]), None)
+        if index is None:
+            self.scenarios.append(scenario)
+        else:
+            self.scenarios[index] = scenario
+            # `pop(key, None)` removes the key if it's there, and does nothing otherwise.
+            self.results.pop(scenario["id"], None)
 
 
 class Conversation(BaseModel):
