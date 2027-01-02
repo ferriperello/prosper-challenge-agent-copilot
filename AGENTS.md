@@ -33,7 +33,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/tools/` | The tool catalog: tools to book and cancel over an in-memory calendar. |
 | `backend/runtime/` | Per call: `choose_agent` (which stored graph runs), `CallRecorder` (the call record) and `CallRecord` (its shape, for the API), `CallCore` (the agent's side of a call, shared by voice and text calls), and `run_text_call` (a call in text, on the same runtime). |
 | `backend/scenarios/` | Scenario tests: the format, the simulated caller, the checks, the judge, and `ScenarioRunner`, which places the text calls and scores them. |
-| `backend/copilot/` | The Agent Copilot: rounds on the Responses API (`loop.py`), its tools (`tools.py`), conversations and proposals (`conversation.py`, `service.py`), the live feed (`events.py`), the system prompt (`prompt.md`), edits by name (`edits.py`), the working copy (`working_copy.py`) and the diff with renames (`diff.py`). |
+| `backend/copilot/` | The Agent Copilot: rounds on the Responses API (`loop.py`), its tools (`tools.py`), conversations (`conversation.py`, `service.py`), the proposal, which owns its edits, renames and results (`proposal.py`), the live feed (`events.py`), the system prompt (`prompt.md`), edits by name (`edits.py`) and the diff with renames (`diff.py`). |
 | `backend/calls/` | Production data beyond the raw records: the funnel, the flagged issue model, and redaction for what the Copilot reads. |
 | `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`: agents and tools in `routes.py`, scenarios and runs in `scenario_routes.py`, calls, funnel and flagged issues in `call_routes.py`, the Copilot in `copilot_routes.py`. |
 | `backend/storage/` | `AgentStore` (drafts, versions, layout), `CallLog` (call records), `ScenarioStore` (scenarios and runs) and `FeedbackStore` (flagged issues), as JSON files, and `seed_if_empty`. |
@@ -63,7 +63,7 @@ Read the doc that matches the work before changing that area.
 | [docs/api.md](docs/api.md) | add or change an editor route, or a request or response body |
 | [docs/agent-format.md](docs/agent-format.md) | change the agent JSON format, write an agent, or change how it is compiled |
 | [docs/calls.md](docs/calls.md) | read calls, change the funnel, flagged issues or redaction, or generate the seeded calls again |
-| [docs/copilot.md](docs/copilot.md) | change the Copilot: its loop, tools, prompt, conversations, proposal, live feed, edits, working copy or the graph diff |
+| [docs/copilot.md](docs/copilot.md) | change the Copilot: its loop, tools, prompt, conversations, proposal, live feed, edits or the graph diff |
 | [docs/editor-state.md](docs/editor-state.md) | change the editor's store, canvas, side panel or strip, the Scenarios tab, the calls overlay, the Copilot dock, the proposal review, how the graph maps to React Flow, or how autosave, validation and marks work |
 | [docs/scenarios.md](docs/scenarios.md) | write or run scenarios, change the caller, checks, judge or runs, run an agent in text, change how a bot turn or a text call ends, or write tests that call OpenAI |
 | [docs/storage.md](docs/storage.md) | read or write agents, versions, layouts, call records, scenarios, runs, flagged issues or Copilot conversations |

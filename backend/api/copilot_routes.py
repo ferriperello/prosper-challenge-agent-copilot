@@ -18,7 +18,6 @@ from dataclasses import asdict
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import StreamingResponse
 
-from copilot.working_copy import WorkingCopy
 from copilot.conversation import Conversation
 from copilot.service import CopilotService, DraftChanged, IssueGone, NoProposal, ProposalHasErrors, RoundRunning
 from storage import UnknownAgentError
@@ -34,12 +33,11 @@ def create_copilot_router(copilot: CopilotService) -> APIRouter:
         proposal = conversation.proposal
         proposal_view = None
         if proposal:
-            copy = WorkingCopy(proposal.base, copilot.deps.catalog.keys(), proposal.graph, proposal.renames)
             proposal_view = ProposalView(
                 base=proposal.base,
                 graph=proposal.graph,
-                diff=copy.diff(),
-                issues=[IssueModel(**asdict(i)) for i in copy.issues()],
+                diff=proposal.diff(),
+                issues=[IssueModel(**asdict(i)) for i in proposal.issues(copilot.deps.catalog.keys())],
                 scenarios=proposal.scenarios,
                 results=proposal.results,
                 summary=proposal.summary,

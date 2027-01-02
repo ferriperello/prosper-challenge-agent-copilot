@@ -25,7 +25,7 @@ from scenarios import RUNS_PER_SCENARIO, Scenario, ScenarioRunner
 from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore, now
 from storage.agents import slug
 
-from .conversation import Conversation, Proposal
+from .conversation import Conversation
 from .edits import (
     AddEdge,
     AddNode,
@@ -40,7 +40,7 @@ from .edits import (
     WriteGraph,
 )
 from .events import EventType
-from .working_copy import WorkingCopy
+from .proposal import ProposalHasErrors
 
 # Each edit is one tool, named by its `op`.
 EDIT_MODELS: list[type[BaseModel]] = [
@@ -82,6 +82,8 @@ class CopilotTools:
 
     def __init__(self, agent_id: str, conversation: Conversation, deps: CopilotDeps, publish: Publish):
         self.agent_id = agent_id
+        # The names of the tools that exist, which the validator checks each node's tools against.
+        self._tool_names = deps.catalog.keys()
         self.conversation = conversation
         self.deps = deps
         self.publish = publish
@@ -166,11 +168,9 @@ class CopilotTools:
     async def get_graph(self) -> dict:
         proposal = self.conversation.proposal
         if proposal:
-            copy = self._working_copy(proposal)
-            return {"of": "proposal", "graph": _dump(proposal.graph), "issues": _issues(copy.issues())}
-        graph = AgentGraph.model_validate(self.deps.agents.get_draft(self.agent_id))
-        copy = WorkingCopy(graph, self.deps.catalog.keys())
-        return {"of": "draft", "graph": _dump(graph), "issues": _issues(copy.issues())}
+            return {"of": "proposal", "graph": _dump(proposal.graph), "issues": _issues(proposal.issues(self._tool_names))}
+        graph = self._draft()
+        return {"of": "draft", "graph": _dump(graph), "issues": _issues(graph.issues(self._tool_names))}
 
     async def list_tools(self) -> list[dict]:
         return [
@@ -230,26 +230,16 @@ class CopilotTools:
     def _edit_handler(self, op: str):
         async def handler(**arguments: Any) -> dict:
             edit = EDIT.validate_python({"op": op, **arguments})
-            proposal = self._proposal()
-            copy = self._working_copy(proposal)
-            issues = copy.edit(edit)
-            proposal.change_graph(copy.graph)
-            changes = copy.diff().model_dump(exclude_defaults=True)
+            proposal = self.conversation.open_proposal(self._draft())
+            issues = proposal.edit(edit, self._tool_names)
+            changes = proposal.diff().model_dump(exclude_defaults=True)
             await self.publish("edit", {"diff": changes, "issues": _issues(issues)})
             return {"applied": op, "issues": _issues(issues)}
 
         return handler
 
-    def _proposal(self) -> Proposal:
-        """The open proposal, created from the draft on the round's first change."""
-        if self.conversation.proposal is None:
-            draft = AgentGraph.model_validate(self.deps.agents.get_draft(self.agent_id))
-            self.conversation.proposal = Proposal(base=draft, graph=draft.model_copy(deep=True))
-        return self.conversation.proposal
-
-    def _working_copy(self, proposal: Proposal) -> WorkingCopy:
-        # The working copy changes `proposal.renames` in place, so renames carry across rounds.
-        return WorkingCopy(proposal.base, self.deps.catalog.keys(), proposal.graph, proposal.renames)
+    def _draft(self) -> AgentGraph:
+        return AgentGraph.model_validate(self.deps.agents.get_draft(self.agent_id))
 
     # ---- scenarios and the proposal ---------------------------------------------
 
@@ -306,7 +296,7 @@ class CopilotTools:
         return [{**s, "last_result": results.get(s["id"])} for s in [*stored, *written]]
 
     async def write_scenario(self, **fields: Any) -> dict:
-        proposal = self._proposal()
+        proposal = self.conversation.open_proposal(self._draft())
         existing = next((s for s in proposal.scenarios if s["name"] == fields.get("name")), None)
         scenario_id = existing["id"] if existing else self._new_scenario_id(fields.get("name", ""))
         scenario = Scenario.model_validate({**fields, "id": scenario_id})
@@ -329,7 +319,7 @@ class CopilotTools:
         if on == "proposal" and proposal is None:
             raise ToolError("There is no proposal yet: edit the graph or write a scenario first, or run on the draft.")
         graph = proposal.graph if on == "proposal" else AgentGraph.model_validate(self.deps.agents.get_draft(self.agent_id))
-        issues = WorkingCopy(graph, self.deps.catalog.keys()).issues()
+        issues = graph.issues(self._tool_names)
         if has_errors(issues):
             return {"error": "The graph has errors, so no call can run.", "issues": _issues(issues)}
 
@@ -376,8 +366,7 @@ class CopilotTools:
         summaries = [_summarise(r) for r in results]
         if on == "proposal" and proposal is not None:
             # Each with the stored run it came from, so the review can open it.
-            for summary in summaries:
-                proposal.results[summary["id"]] = {**summary, "run_id": run["id"]}
+            proposal.record_results(summaries, run["id"])
         return {"on": on, "run_id": run["id"], "results": summaries}
 
     async def propose(self, summary: str, addresses: list[str] | None = None) -> dict:
@@ -388,13 +377,11 @@ class CopilotTools:
         unknown = [i for i in addresses or [] if i not in known]
         if unknown:
             raise ToolError(f"Unknown flagged issues: {unknown}. Known: {sorted(known)}.")
-        copy = self._working_copy(proposal)
-        issues = copy.issues()
-        if has_errors(issues):
-            return {"error": "The proposal has errors, so it can't be proposed: fix them first.", "issues": _issues(issues)}
-        proposal.summary = summary
-        proposal.addresses = addresses or []
-        changes = copy.diff().model_dump(exclude_defaults=True)
+        try:
+            proposal.mark_ready(summary, addresses or [], self._tool_names)
+        except ProposalHasErrors as refused:
+            return {"error": "The proposal has errors, so it can't be proposed: fix them first.", "issues": _issues(refused.issues)}
+        changes = proposal.diff().model_dump(exclude_defaults=True)
         await self.publish("proposal_ready", {"summary": summary, "diff": changes})
         return {"proposed": True}
 

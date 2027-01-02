@@ -13,7 +13,7 @@
         # A function defined inside `__init__` is a closure: it can use `self` without
         # taking it as an argument. `async def` lets the round's event loop run it.
         async def arrange_nodes(cells: list[dict]) -> dict:
-            proposal = self._proposal()
+            proposal = self.conversation.open_proposal(self._draft())
             names = {node.name for node in proposal.graph.nodes}
             unknown = [cell["node"] for cell in cells if cell["node"] not in names]
             if unknown:
@@ -25,22 +25,24 @@
                 raise ToolError("Two nodes share a cell: give each node its own column and row.")
             # A card is 240 wide and 96 tall; a cell adds room for the edges between.
             # Column 0 starts one cell in, so the canvas's Start marker stays clear.
-            for cell in cells:
-                proposal.layout[cell["node"]] = {"x": 320.0 + cell["column"] * 320.0, "y": cell["row"] * 176.0}
+            # A dict comprehension: one `{x, y}` per node, keyed by its name.
+            positions = {cell["node"]: {"x": 320.0 + cell["column"] * 320.0, "y": cell["row"] * 176.0} for cell in cells}
             # The canvas's Start and End markers (96 by 36) follow the cards: Start one column
             # left of the initial node, End one column right of the rightmost card, both
             # level with the initial node. The editor keeps their positions in the layout
             # under `__start` and `__end`. `max` with a generator walks the placed cards.
-            first = proposal.layout.get(proposal.graph.initial_node)
+            # `{**a, **b}` merges two dicts, b winning: the cards moved earlier and now.
+            placed = {**proposal.layout, **positions}
+            first = placed.get(proposal.graph.initial_node)
             if first:
-                right = max(spot["x"] for name, spot in proposal.layout.items() if name in names)
+                right = max(spot["x"] for name, spot in placed.items() if name in names)
                 level = first["y"] + (96 - 36) / 2
-                proposal.layout["__start"] = {"x": first["x"] - 320.0 + (240 - 96) / 2, "y": level}
-                proposal.layout["__end"] = {"x": right + 320.0 + (240 - 96) / 2, "y": level}
+                positions["__start"] = {"x": first["x"] - 320.0 + (240 - 96) / 2, "y": level}
+                positions["__end"] = {"x": right + 320.0 + (240 - 96) / 2, "y": level}
+            proposal.move_cards(positions)
             # The same live event an edit sends, so the canvas shows the new places now.
-            copy = self._working_copy(proposal)
-            changes = copy.diff().model_dump(exclude_defaults=True)
-            await self.publish("edit", {"diff": changes, "issues": _issues(copy.issues())})
+            changes = proposal.diff().model_dump(exclude_defaults=True)
+            await self.publish("edit", {"diff": changes, "issues": _issues(proposal.issues(self._tool_names))})
             return {"moved": len(cells)}
 
         cell = {

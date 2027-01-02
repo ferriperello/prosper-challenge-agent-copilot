@@ -9,12 +9,16 @@
 # knows the shape.
 #
 
+from collections.abc import Collection
+
 # `Any` is the type hint for "any value at all".
 from typing import Any
 
 # `BaseModel` is pydantic's base class: annotated fields become a parsed and checked
 # data class. `ConfigDict(extra="allow")` keeps keys a model doesn't name.
 from pydantic import BaseModel, ConfigDict
+
+from .validation import Issue, validate
 
 
 class EdgeModel(BaseModel):
@@ -50,3 +54,8 @@ class AgentGraph(BaseModel):
     persona: str | None = None
     voice_id: str | None = None
     model: str | None = None
+
+    def issues(self, tool_names: Collection[str]) -> list[Issue]:
+        """Every issue in the graph, as the validator reports it; `tool_names` are the tools that exist."""
+        # `exclude_none` leaves out unset fields, as a stored draft has them.
+        return validate(self.model_dump(exclude_none=True), tool_names)

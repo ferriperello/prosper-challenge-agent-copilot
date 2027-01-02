@@ -4,9 +4,9 @@ validated edits and the diff it reviews them by."""
 from .diff import EdgeChange, FieldChange, GraphDiff, NodeChange, Renames, diff
 from .edits import Edit, EditError, apply
 from .events import RoundFeed
+from .proposal import Proposal, ProposalHasErrors
 from .service import CopilotService, DraftChanged, NoProposal, RoundRunning
 from .tools import CopilotDeps
-from .working_copy import WorkingCopy
 
 __all__ = [
     "CopilotDeps",
@@ -18,7 +18,8 @@ __all__ = [
     "Edit",
     "EditError",
     "apply",
-    "WorkingCopy",
+    "Proposal",
+    "ProposalHasErrors",
     "GraphDiff",
     "NodeChange",
     "EdgeChange",

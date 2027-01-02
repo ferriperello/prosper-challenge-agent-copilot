@@ -13,7 +13,7 @@ import pytest
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
-from copilot import CopilotDeps, CopilotService, RoundFeed, WorkingCopy
+from copilot import CopilotDeps, CopilotService, RoundFeed
 from scenarios import CalendarSetup, ScenarioRunner
 from storage import AgentStore, CallLog, ConversationStore, FeedbackStore, ScenarioStore
 from tools.scheduling import SlotCalendar, scheduling_tools
@@ -67,7 +67,7 @@ def test_live_iteration_fixes_offer_times_from_the_calls(live_copilot):
     assert conversation.status == "idle", conversation.turns[-1].text
     proposal = conversation.proposal
     assert proposal is not None and proposal.summary
-    changed = {n.node for n in _working_copy(live_copilot, conversation).diff().nodes}
+    changed = {n.node for n in conversation.proposal.diff().nodes}
     assert "offer_times" in changed
     used = {step.tool for turn in conversation.turns for step in turn.steps}
     assert "write_graph" not in used, "it should fix an existing agent with small edits"
@@ -87,8 +87,8 @@ def test_live_initial_implementation_from_guidelines(live_copilot):
     assert conversation.status == "idle", conversation.turns[-1].text
     proposal = conversation.proposal
     assert proposal is not None and proposal.summary
-    copy = _working_copy(live_copilot, conversation)
-    assert [i for i in copy.issues() if i.severity == "error"] == []
+    issues = conversation.proposal.issues(live_copilot.deps.catalog.keys())
+    assert [i for i in issues if i.severity == "error"] == []
     assert proposal.scenarios and all(r.get("passed") for r in proposal.results.values()), proposal.results
     assert "insurance" in proposal.summary.lower()
     # The missing tool is handed to the developers, in the summary and in the last reply.
@@ -118,7 +118,3 @@ def test_live_it_declines_what_isnt_about_the_agent(live_copilot):
     assert code.proposal is None
     assert [step.tool for turn in code.turns for step in turn.steps] == []
 
-
-def _working_copy(copilot: CopilotService, conversation) -> WorkingCopy:
-    proposal = conversation.proposal
-    return WorkingCopy(proposal.base, copilot.deps.catalog.keys(), proposal.graph, proposal.renames)

@@ -14,7 +14,7 @@ from .conversation import Conversation, Turn
 from .events import EventType, RoundFeed
 from .loop import run_round
 from .tools import CopilotDeps, CopilotTools
-from .working_copy import WorkingCopy
+from .proposal import ProposalHasErrors
 
 
 class RoundRunning(Exception):
@@ -27,10 +27,6 @@ class NoProposal(Exception):
 
 class DraftChanged(Exception):
     """The draft changed since the proposal was made from it, so accepting would lose those edits."""
-
-
-class ProposalHasErrors(Exception):
-    """The proposal's graph has errors, so it can't become the draft."""
 
 
 class IssueGone(Exception):
@@ -97,8 +93,9 @@ class CopilotService:
         if draft.model_dump(exclude_none=True) != proposal.base.model_dump(exclude_none=True):
             raise DraftChanged()
         # Every check runs before the first write, so Accept never stops half done.
-        if has_errors(WorkingCopy(proposal.graph, self.deps.catalog.keys()).issues()):
-            raise ProposalHasErrors()
+        issues = proposal.issues(self.deps.catalog.keys())
+        if has_errors(issues):
+            raise ProposalHasErrors(issues)
         known = {issue["id"] for issue in self.deps.feedback.list_feedback(agent_id)}
         if any(issue_id not in known for issue_id in proposal.addresses):
             raise IssueGone()

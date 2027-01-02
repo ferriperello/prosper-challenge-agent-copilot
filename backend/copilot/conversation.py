@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from agent_builder import AgentGraph
 
-from .diff import Renames
+from .proposal import Proposal
 
 
 class ToolStep(BaseModel):
@@ -33,47 +33,6 @@ class Turn(BaseModel):
     at: str
 
 
-class Proposal(BaseModel):
-    """The Copilot's change, apart from your draft until you accept it.
-
-    Created from the draft at a round's first edit, and kept across rounds until it's
-    accepted or discarded.
-    """
-
-    base: AgentGraph
-    graph: AgentGraph
-    renames: Renames = Renames()
-    # The latest results of the scenarios run against `graph`, by scenario id. Only
-    # results for the graph as it stands: `change_graph` and `put_scenario` drop the
-    # ones they make stale.
-    results: dict[str, Any] = {}
-    summary: str | None = None
-    # Scenarios the Copilot wrote, part of the proposal like a pull request's tests:
-    # runs include them, Accept saves them to the agent, Discard drops them.
-    scenarios: list[dict[str, Any]] = []
-    # The flagged issues it addresses, named in `propose`; Accept marks each one addressed.
-    addresses: list[str] = []
-    # New card positions by node name, as `{x, y}`, for the nodes it moved. Shown on the
-    # canvas while you review; Accept saves them into the agent's layout.
-    layout: dict[str, dict[str, float]] = {}
-
-    def change_graph(self, graph: AgentGraph) -> None:
-        """Replace the graph. Every result was for the old graph, so all of them go."""
-        self.graph = graph
-        self.results = {}
-
-    def put_scenario(self, scenario: dict[str, Any]) -> None:
-        """Add a scenario, or replace the one with its id; a replaced scenario's result goes."""
-        # `enumerate` yields (index, item); `next(..., None)` takes the first match or None.
-        index = next((i for i, s in enumerate(self.scenarios) if s["id"] == scenario["id"]), None)
-        if index is None:
-            self.scenarios.append(scenario)
-        else:
-            self.scenarios[index] = scenario
-            # `pop(key, None)` removes the key if it's there, and does nothing otherwise.
-            self.results.pop(scenario["id"], None)
-
-
 class Conversation(BaseModel):
     id: str
     agent_id: str
@@ -86,3 +45,9 @@ class Conversation(BaseModel):
     # their results), sent back on every step so it keeps its train of thought. Kept here,
     # with `store=False`, so OpenAI keeps no conversation state between requests.
     items: list[dict[str, Any]] = []
+
+    def open_proposal(self, draft: AgentGraph) -> Proposal:
+        """The open proposal; the first change of a round opens one from `draft`."""
+        if self.proposal is None:
+            self.proposal = Proposal.from_draft(draft)
+        return self.proposal

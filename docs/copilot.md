@@ -47,10 +47,10 @@ The prompt's rules that shape what the user reviews:
 
 ## The proposal
 
-The Copilot's change, apart from your draft (`Proposal`, in `copilot/conversation.py`):
-- **Created on the round's first change**, an edit or a scenario, from the draft as it was then (`base`), and kept across rounds until you accept or discard it.
+The Copilot's change, apart from your draft (`Proposal`, in `copilot/proposal.py`). It's the one type that changes its own data: every change goes through one of its methods, which keep the graph, the renames and the results in step.
+- **Created on the round's first change**, an edit or a scenario, by `Conversation.open_proposal(draft)`, from the draft as it was then (`base`), and kept across rounds until you accept or discard it.
 - **Holds** the edited `graph`, its `renames`, the `scenarios` the Copilot wrote, their latest `results` on the graph as it stands, the `summary`, the flagged issues it `addresses`, and the card positions it moved (`layout`, by node name; no shipped tool writes it, the demo's pasted `arrange_nodes` does). The API adds its `diff` and `issues`.
-- **Results are only for the graph as it stands.** `Proposal.change_graph`, which every edit goes through, drops all results, and `put_scenario` drops the result of a scenario it rewrites. Moving cards doesn't touch the graph, so it keeps them. The review shows a changed proposal with no results as untested.
+- **Results are only for the graph as it stands.** `Proposal.edit` drops all results, and `put_scenario` drops the result of a scenario it rewrites. `move_cards` doesn't touch the graph, so it keeps them. `record_results` keeps a run's results, each with its `run_id`, and `mark_ready` is what `propose` calls. The review shows a changed proposal with no results as untested.
 - **Accept** saves the graph as the draft, its `layout` over the stored layout (other positions stay), the new scenarios to the agent, and marks each addressed issue (`addressed: {at, conversation, summary}`). It's refused if the draft changed since `base`, so your edits are never overwritten, if the graph has errors, or if an issue it addresses is gone. Every check runs before the first write, so a refused Accept changes nothing.
 - **Discard** drops it, scenarios included.
 - **New conversation** keeps the old conversation file, with any proposal in it.
@@ -90,14 +90,14 @@ An edit is a pydantic model in `copilot/edits.py`; `apply(graph, edit)` returns 
 - **An edit refuses only what would break addressing**, with an `EditError` the Copilot can act on, and nothing changes: a node or edge that isn't there (the message lists those that are), a name already taken (node names; functions within a node, edges and tools together), a blank name, and `edit_text` found zero times or more than once (the message says where each match is).
 - **Anything else applies**, such as an edge to a node not added yet or a node nothing reaches, and the validator reports it. An agent can be built one edit at a time.
 
-## The working copy
+## Edits on the proposal
 
-`WorkingCopy` (`copilot/working_copy.py`) holds the graph the Copilot started from (`base`), the graph it's editing, and the renames between them.
+`Proposal` holds the graph the Copilot started from (`base`), the graph it's editing, and the renames between them.
 
-- **`edit(edit)`** applies one edit and returns the validator's issues for the new graph, as a compiler would. A refused edit raises and changes nothing.
-- **`diff()`** compares the graph with `base`.
+- **`edit(edit, tool_names)`** applies one edit and returns the validator's issues for the new graph, as a compiler would. A refused edit raises and changes nothing.
+- **`diff()`** compares the graph with `base`; **`issues(tool_names)`** validates it (`AgentGraph.issues`, which validates any graph, the draft included).
 - **It records renames as they apply** (`Renames`, in `copilot/diff.py`): each renamed node's and edge's current name, and the name it had in `base`. A chain `a → b → c` is kept as `c` from `a`; renaming back drops it; removing a renamed node or edge drops it; `write_graph` clears them all, since a new graph says nothing about which node became which.
-- **`graph` and `renames` can be passed in**, to restore a working copy stored part-way through.
+- **It's stored whole** in the conversation, renames included, so a proposal carries on across rounds and restarts.
 
 ## The diff
 
@@ -110,7 +110,7 @@ An edit is a pydantic model in `copilot/edits.py`; `apply(graph, edit)` returns 
 
 ## Tests
 
-- `test_copilot.py`, on the seeded scheduler: each edit and its refusals, a node with two task messages, the working copy's issues, the fix for calls that never reach `confirm` as one `edit_text` that changes one field, and the diff across renames.
+- `test_copilot.py`, on the seeded scheduler: each edit and its refusals, a node with two task messages, an edit's issues, results kept by a card move and dropped by an edit, `mark_ready` refusing errors, the fix for calls that never reach `confirm` as one `edit_text` that changes one field, and the diff across renames.
 - `test_copilot_round.py`: whole rounds on a scripted model, the items sent back (earlier rounds' long results trimmed, open tool calls answered), the step limit, failures, the proposal's lifecycle, and the tools on their own. The OpenAI client is a `MagicMock` whose responses are built from the SDK's own types (`copilot_script.py`); `root` and `deps` (the whole seed, and a runner whose runs pass) are in `conftest.py`.
 - `test_demo_paste.py`: the demo's `arrange_nodes` block, pasted into a copy of `tools.py` after the line its header names: it lays cards in rows and leaves the graph alone. It fails if that line moves or changes, so the demo's paste instructions stay true.
 - `test_copilot_api.py`: the routes, the event stream and its resume. `test_copilot_feed.py`: the feed and the stores. `test_redact.py`: redaction on every generated call.

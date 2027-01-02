@@ -1,5 +1,5 @@
 #
-# Tests for the Copilot's edits, its working copy and the graph diff, on the
+# Tests for the Copilot's edits, its proposal and the graph diff, on the
 # seeded scheduler.
 #
 
@@ -10,7 +10,8 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from agent_builder import AgentGraph
-from copilot import Edit, EditError, Renames, WorkingCopy, apply, diff
+from copilot import Edit, EditError, Proposal, ProposalHasErrors, Renames, apply, diff
+from copilot.conversation import Conversation
 
 SCHEDULER = json.loads((Path(__file__).parent.parent / "example_flow.json").read_text())
 TOOL_NAMES = {"check_availability", "book_slot", "find_booking", "cancel_booking"}
@@ -235,45 +236,72 @@ def test_diff_shows_the_task_messages_changed():
     ]
 
 
-# ---- the working copy -------------------------------------------------------------
+# ---- the proposal -----------------------------------------------------------------
 
 
-def test_the_working_copy_returns_the_issues_after_each_edit():
-    copy = WorkingCopy(scheduler(), TOOL_NAMES)
-    issues = copy.edit(EDIT.validate_python({"op": "remove_node", "node": "confirm"}))
+def test_an_edit_returns_the_issues_after_it():
+    proposal = Proposal.from_draft(scheduler())
+    issues = proposal.edit(EDIT.validate_python({"op": "remove_node", "node": "confirm"}), TOOL_NAMES)
     assert any(i.severity == "error" and i.node == "offer_times" for i in issues)
 
 
-def test_a_refused_edit_leaves_the_working_copy_unchanged():
-    copy = WorkingCopy(scheduler(), TOOL_NAMES)
-    before = copy.graph
+def test_a_refused_edit_leaves_the_proposal_unchanged():
+    proposal = Proposal.from_draft(scheduler())
+    before = proposal.graph
     with pytest.raises(EditError):
-        copy.edit(EDIT.validate_python({"op": "remove_node", "node": "billing"}))
-    assert copy.graph is before
+        proposal.edit(EDIT.validate_python({"op": "remove_node", "node": "billing"}), TOOL_NAMES)
+    assert proposal.graph is before
 
 
 def test_the_move_on_to_confirm_fix_is_one_changed_field():
-    copy = WorkingCopy(scheduler(), TOOL_NAMES)
-    issues = copy.edit(
+    proposal = Proposal.from_draft(scheduler())
+    issues = proposal.edit(
         EDIT.validate_python(
             {"op": "edit_text", "node": "offer_times", "old": BOOK_SENTENCE, "new": BOOK_SENTENCE + MOVE_ON}
-        )
+        ),
+        TOOL_NAMES,
     )
     assert [i for i in issues if i.severity == "error"] == []
-    changes = copy.diff()
+    changes = proposal.diff()
     assert changes.agent == [] and changes.edges == []
     assert [(c.node, c.change, [f.field for f in c.fields]) for c in changes.nodes] == [
         ("offer_times", "changed", ["task_messages"])
     ]
 
 
+def test_moving_cards_keeps_the_results_and_an_edit_drops_them():
+    proposal = Proposal.from_draft(scheduler())
+    proposal.record_results([{"id": "booking", "score": "3/3", "passed": True}], run_id="2026-12-31T10-00-00-000000-ab12")
+    proposal.move_cards({"greeting": {"x": 320, "y": 0}})
+    assert proposal.results["booking"]["run_id"] == "2026-12-31T10-00-00-000000-ab12"
+
+    proposal.edit(EDIT.validate_python({"op": "update_agent", "persona": "You are brief."}), TOOL_NAMES)
+    assert proposal.results == {}
+    assert proposal.layout == {"greeting": {"x": 320, "y": 0}}
+
+
+def test_mark_ready_refuses_a_graph_with_errors():
+    proposal = Proposal.from_draft(scheduler())
+    proposal.edit(EDIT.validate_python({"op": "remove_node", "node": "confirm"}), TOOL_NAMES)
+    with pytest.raises(ProposalHasErrors) as refused:
+        proposal.mark_ready("Removes confirm.", [], TOOL_NAMES)
+    assert refused.value.issues and proposal.summary is None
+
+
+def test_a_conversation_opens_its_proposal_once():
+    conversation = Conversation(id="c", agent_id="scheduler", started_at="2026-12-31T10:00:00Z")
+    first = conversation.open_proposal(scheduler())
+    first.move_cards({"greeting": {"x": 0, "y": 0}})
+    assert conversation.open_proposal(AgentGraph()) is first
+
+
 # ---- renames and the diff ----------------------------------------------------------
 
 
-def apply_all(copy: WorkingCopy, *edits: dict) -> WorkingCopy:
+def apply_all(proposal: Proposal, *edits: dict) -> Proposal:
     for arguments in edits:
-        copy.edit(EDIT.validate_python(arguments))
-    return copy
+        proposal.edit(EDIT.validate_python(arguments), TOOL_NAMES)
+    return proposal
 
 
 def test_the_diff_of_an_unchanged_graph_is_empty():
@@ -281,8 +309,8 @@ def test_the_diff_of_an_unchanged_graph_is_empty():
 
 
 def test_a_renamed_node_is_one_change_and_its_edges_are_unchanged():
-    copy = apply_all(WorkingCopy(scheduler(), TOOL_NAMES), {"op": "update_node", "node": "offer_times", "name": "pick_time"})
-    changes = copy.diff()
+    proposal = apply_all(Proposal.from_draft(scheduler()), {"op": "update_node", "node": "offer_times", "name": "pick_time"})
+    changes = proposal.diff()
     assert [(c.node, c.change, c.renamed_from, c.fields) for c in changes.nodes] == [
         ("pick_time", "changed", "offer_times", [])
     ]
@@ -290,49 +318,49 @@ def test_a_renamed_node_is_one_change_and_its_edges_are_unchanged():
 
 
 def test_renaming_the_initial_node_leaves_the_agent_unchanged():
-    copy = apply_all(WorkingCopy(scheduler(), TOOL_NAMES), {"op": "update_node", "node": "greeting", "name": "welcome"})
-    assert copy.diff().agent == []
+    proposal = apply_all(Proposal.from_draft(scheduler()), {"op": "update_node", "node": "greeting", "name": "welcome"})
+    assert proposal.diff().agent == []
 
 
 def test_a_chain_of_renames_is_one_rename():
-    copy = apply_all(
-        WorkingCopy(scheduler(), TOOL_NAMES),
+    proposal = apply_all(
+        Proposal.from_draft(scheduler()),
         {"op": "update_node", "node": "offer_times", "name": "pick_time"},
         {"op": "update_node", "node": "pick_time", "name": "choose_time"},
     )
-    assert copy.renames.nodes == {"choose_time": "offer_times"}
-    assert [(c.node, c.renamed_from) for c in copy.diff().nodes] == [("choose_time", "offer_times")]
+    assert proposal.renames.nodes == {"choose_time": "offer_times"}
+    assert [(c.node, c.renamed_from) for c in proposal.diff().nodes] == [("choose_time", "offer_times")]
 
 
 def test_renaming_back_is_no_change():
-    copy = apply_all(
-        WorkingCopy(scheduler(), TOOL_NAMES),
+    proposal = apply_all(
+        Proposal.from_draft(scheduler()),
         {"op": "update_node", "node": "offer_times", "name": "pick_time"},
         {"op": "update_node", "node": "pick_time", "name": "offer_times"},
     )
-    assert copy.renames.nodes == {}
-    assert copy.diff().nodes == []
+    assert proposal.renames.nodes == {}
+    assert proposal.diff().nodes == []
 
 
 def test_a_renamed_then_removed_node_is_removed():
-    copy = apply_all(
-        WorkingCopy(scheduler(), TOOL_NAMES),
+    proposal = apply_all(
+        Proposal.from_draft(scheduler()),
         {"op": "update_node", "node": "confirm", "name": "wrap_up"},
         {"op": "remove_node", "node": "wrap_up"},
     )
-    changes = copy.diff()
+    changes = proposal.diff()
     assert [(c.node, c.change) for c in changes.nodes] == [("confirm", "removed")]
     assert [(c.node, c.function, c.change) for c in changes.edges] == [("offer_times", "select_time", "removed")]
 
 
 def test_a_new_node_with_a_renamed_nodes_old_name_is_added():
-    copy = apply_all(
-        WorkingCopy(scheduler(), TOOL_NAMES),
+    proposal = apply_all(
+        Proposal.from_draft(scheduler()),
         {"op": "update_node", "node": "confirm", "name": "wrap_up"},
         {"op": "add_node", "node": {"name": "confirm", "task_messages": [{"content": "Read the booking back."}]}},
         {"op": "update_edge", "node": "offer_times", "function": "select_time", "target": "confirm"},
     )
-    changes = copy.diff()
+    changes = proposal.diff()
     assert [(c.node, c.change, c.renamed_from) for c in changes.nodes] == [
         ("wrap_up", "changed", "confirm"),
         ("confirm", "added", None),
@@ -344,43 +372,43 @@ def test_a_new_node_with_a_renamed_nodes_old_name_is_added():
 
 
 def test_a_renamed_edge_is_one_change_with_its_other_fields():
-    copy = apply_all(
-        WorkingCopy(scheduler(), TOOL_NAMES),
+    proposal = apply_all(
+        Proposal.from_draft(scheduler()),
         {"op": "update_edge", "node": "offer_times", "function": "select_time", "rename": "booked", "description": "Booked."},
     )
-    changes = copy.diff()
+    changes = proposal.diff()
     assert [(c.node, c.function, c.renamed_from, [f.field for f in c.fields]) for c in changes.edges] == [
         ("offer_times", "booked", "select_time", ["description"])
     ]
 
 
 def test_an_edge_rename_moves_with_its_node():
-    copy = apply_all(
-        WorkingCopy(scheduler(), TOOL_NAMES),
+    proposal = apply_all(
+        Proposal.from_draft(scheduler()),
         {"op": "update_edge", "node": "offer_times", "function": "select_time", "rename": "booked"},
         {"op": "update_node", "node": "offer_times", "name": "pick_time"},
     )
-    assert copy.renames.edges == {"pick_time": {"booked": "select_time"}}
-    assert [(c.node, c.function, c.renamed_from) for c in copy.diff().edges] == [("pick_time", "booked", "select_time")]
+    assert proposal.renames.edges == {"pick_time": {"booked": "select_time"}}
+    assert [(c.node, c.function, c.renamed_from) for c in proposal.diff().edges] == [("pick_time", "booked", "select_time")]
 
 
 def test_write_graph_forgets_the_renames():
-    copy = apply_all(
-        WorkingCopy(scheduler(), TOOL_NAMES),
+    proposal = apply_all(
+        Proposal.from_draft(scheduler()),
         {"op": "update_node", "node": "confirm", "name": "wrap_up"},
         {"op": "write_graph", "graph": SCHEDULER},
     )
-    assert copy.renames == Renames()
+    assert proposal.renames == Renames()
 
 
 def test_added_and_removed_edges_and_agent_fields():
-    copy = apply_all(
-        WorkingCopy(scheduler(), TOOL_NAMES),
+    proposal = apply_all(
+        Proposal.from_draft(scheduler()),
         {"op": "update_agent", "name": "Prosper Front Desk"},
         {"op": "add_edge", "node": "greeting", "edge": {"function": "start_cancel", "description": "Cancel.", "target": "confirm"}},
         {"op": "remove_edge", "node": "offer_times", "function": "select_time"},
     )
-    changes = copy.diff()
+    changes = proposal.diff()
     assert [(f.field, f.before, f.after) for f in changes.agent] == [("name", "Prosper Scheduler", "Prosper Front Desk")]
     assert [(c.node, c.function, c.change) for c in changes.edges] == [
         ("greeting", "start_cancel", "added"),
