@@ -21,7 +21,7 @@ from typing import Annotated, Any, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.models import AgentGraph, EdgeModel, NodeModel
+from agent_builder import AgentGraph, EdgeModel, NodeModel
 
 
 class EditError(Exception):

@@ -2,7 +2,7 @@
 
 The editor's HTTP routes, in `backend/api/`. `create_router(store, tools)` builds them from an `AgentStore` and the tool catalog, and `bot.py` adds them to the Pipecat runner's FastAPI `app` before `main()`. They're served next to the runner's own routes, on the same port (7860 by default).
 
-While the server runs, the OpenAPI description is at `http://localhost:7860/openapi.json`. Request and response bodies are pydantic models in `backend/api/models.py`, so the description carries their full shape.
+While the server runs, the OpenAPI description is at `http://localhost:7860/openapi.json`. Request and response bodies are pydantic models in `backend/api/models.py`, so the description carries their full shape. The agent graph itself (`AgentGraph`, `NodeModel`, `EdgeModel`) lives in `backend/agent_builder/graph.py`, because the Copilot uses it too; `api/models.py` imports it.
 
 ## The editor's API client
 

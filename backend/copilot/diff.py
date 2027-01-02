@@ -9,7 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from api.models import AgentGraph, EdgeModel, NodeModel
+from agent_builder import AgentGraph, EdgeModel, NodeModel
 
 
 class Renames(BaseModel):

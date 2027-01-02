@@ -35,8 +35,7 @@ from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.workers.runner import WorkerRunner
 
-from api import create_call_router, create_router, create_scenario_router
-from api.copilot_routes import create_copilot_router
+from api import create_call_router, create_copilot_router, create_router, create_scenario_router
 import copilot.tools
 from copilot import CopilotDeps, CopilotService, RoundFeed
 from runtime import CallCore, choose_agent

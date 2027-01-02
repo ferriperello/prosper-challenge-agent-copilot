@@ -7,8 +7,7 @@ import asyncio
 
 from openai import AsyncOpenAI
 
-from api.models import AgentGraph
-from agent_builder import has_errors
+from agent_builder import AgentGraph, has_errors
 from storage import ConversationStore, now
 
 from .conversation import Conversation, Turn

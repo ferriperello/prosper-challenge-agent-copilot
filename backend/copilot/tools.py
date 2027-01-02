@@ -16,9 +16,8 @@ from typing import Any
 from loguru import logger
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from agent_builder import has_errors
+from agent_builder import AgentGraph, has_errors
 from agent_builder.tool import Tool
-from api.models import AgentGraph
 from calls import funnel
 from calls.redact import redact_record, redact_text
 from runtime import AgentChoice

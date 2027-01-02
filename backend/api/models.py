@@ -8,48 +8,10 @@ from typing import Any, Literal
 
 # `BaseModel` is pydantic's base class: annotated fields become a parsed and
 # checked data class, and FastAPI turns it into JSON schema.
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
-# ---- the agent graph, as the editor holds it -------------------------------
-#
-# A draft may be incomplete, so every field is optional here. Completeness is
-# the validator's job, which reports it as issues instead of rejecting the request.
-# The models are typed, so the generated client knows the shape, and lenient, so drafts can be incomplete.
-
-
-class EdgeModel(BaseModel):
-    # `extra="allow"` keeps keys this model doesn't name, so they survive a round trip.
-    model_config = ConfigDict(extra="allow")
-
-    function: str | None = None
-    description: str | None = None
-    target: str | None = None
-    properties: dict[str, Any] = {}
-    required: list[str] = []
-
-
-class NodeModel(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-    name: str | None = None
-    task_messages: list[dict[str, Any]] = []
-    role_message: str | None = None
-    edges: list[EdgeModel] = []
-    tools: list[str] = []
-    pre_actions: list[dict[str, Any]] = []
-    post_actions: list[dict[str, Any]] = []
-    end: bool = False
-
-
-class AgentGraph(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-    name: str | None = None
-    initial_node: str | None = None
-    nodes: list[NodeModel] = []
-    persona: str | None = None
-    voice_id: str | None = None
-    model: str | None = None
+# The agent graph lives in agent_builder; it's imported here for the responses below.
+from agent_builder.graph import AgentGraph, EdgeModel, NodeModel  # noqa: F401
 
 
 class Position(BaseModel):

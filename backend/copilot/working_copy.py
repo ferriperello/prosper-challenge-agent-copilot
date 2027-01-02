@@ -7,8 +7,7 @@
 
 from collections.abc import Collection
 
-from agent_builder import Issue, validate
-from api.models import AgentGraph
+from agent_builder import AgentGraph, Issue, validate
 
 from .diff import GraphDiff, Renames, diff
 from .edits import Edit, RemoveEdge, RemoveNode, UpdateEdge, UpdateNode, WriteGraph, apply

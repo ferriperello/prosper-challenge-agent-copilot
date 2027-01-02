@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from api.models import AgentGraph
+from agent_builder import AgentGraph
 from copilot import Edit, EditError, Renames, WorkingCopy, apply, diff
 
 SCHEDULER = json.loads((Path(__file__).parent.parent / "example_flow.json").read_text())

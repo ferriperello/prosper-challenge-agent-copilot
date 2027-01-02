@@ -25,7 +25,8 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | Path | Responsibility |
 |---|---|
 | `backend/bot.py` | The voice pipeline. Loads the agent a call names through `AgentBuilder`, runs it, sends node changes, records the call. No graph logic. |
-| `backend/agent_builder/schema.py` | The agent format: `AgentConfig`, `Node`, `Edge`. |
+| `backend/agent_builder/schema.py` | The agent format: `AgentConfig`, `Node`, `Edge`, the complete agent the builder compiles. |
+| `backend/agent_builder/graph.py` | The agent as a draft: `AgentGraph`, `NodeModel`, `EdgeModel`, lenient pydantic models the editor's API and the Copilot share. |
 | `backend/agent_builder/builder.py` | `AgentBuilder`: loads and validates an agent, and compiles it into Pipecat Flows nodes. |
 | `backend/agent_builder/validation.py` | `validate`: every issue in an agent, as errors and warnings. |
 | `backend/agent_builder/tool.py` | `Tool`: a function the LLM calls without leaving the node. |

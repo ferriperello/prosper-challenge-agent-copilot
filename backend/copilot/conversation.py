@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from api.models import AgentGraph
+from agent_builder import AgentGraph
 
 from .diff import Renames
 
