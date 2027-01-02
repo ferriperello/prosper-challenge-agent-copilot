@@ -127,6 +127,22 @@ It covers both of the team's jobs with one loop:
 - **The review.** While a proposal waits, the canvas is locked and shows it: added cards and edges green, changed amber, removed red and faded, a renamed node as one change. A **Changes** tab lists each change in words; the side panel shows each changed field before and after, as a word diff. **Accept** and **Discard** sit across the top of the canvas.
 - **The Scenarios tab** lists the agent's scenarios and runs them, and a run opens in the right column with each call's transcript, checks and verdicts.
 
+### Where to find things
+
+| What | Where |
+|---|---|
+| The agents, and a new agent from guidelines | The agents list: **New agent** |
+| The agent's graph | The canvas, in the middle of the editor; click a card or an arrow to open it in the right column |
+| Production calls, counted | **Show calls** on the canvas: calls per card and per arrow, and where calls ended |
+| Production calls, one by one, and the flagged issues | No page of their own: the Copilot reads them and quotes them. Raw: `GET /agents/{id}/calls`, `/calls/{call id}` and `/feedback`, or `backend/data/agents/<id>/` |
+| Validation errors and warnings | The **Issues** tab under the canvas |
+| Scenarios and their runs | The **Scenarios** tab under the canvas; a run opens in the right column, with each call's transcript, checks and verdicts |
+| The Copilot | The floating button, bottom left, opens the chat dock |
+| A proposal | The canvas as a diff, the **Changes** tab, before and after in the right column, **Accept** and **Discard** across the canvas |
+| Test calls and versions | **Test call** and **Save version**, top right |
+
+The seeded agents, the problems in them, and a walk-through with the exact messages to type are in [docs/demo/demo-script.md](docs/demo/demo-script.md).
+
 ```
 browser                                       backend (one Python process)
  ├─ chat ─── POST message ───────────────▶  round, a background task
@@ -188,6 +204,7 @@ Each item is a deliberate cut:
 - **The automatic reviewer and its inbox.** Detection runs when you ask.
 - **A list of past conversations.** Old ones stay on disk.
 - **Editing while the Copilot works.** The canvas is locked during a round.
+- **A page for call transcripts and flagged issues.** The canvas shows the calls counted, the Copilot reads the transcripts and issues, and the API serves them; a reader's page is the next screen to build.
 - **A form to write scenarios by hand.** The Copilot writes and changes them; the Scenarios tab lists, runs and deletes them.
 - **Providers other than OpenAI**, and agent frameworks.
 - **Voice in scenarios:** speech recognition errors aren't tested.
