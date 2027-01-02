@@ -10,11 +10,12 @@
 
 import json
 from collections.abc import Callable
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from openai import AsyncOpenAI
+
+from storage import now
 
 from .conversation import Conversation, ToolStep, Turn
 from .tools import CopilotTools, Publish
@@ -78,7 +79,7 @@ async def run_round(
                 {"type": "function_call_output", "call_id": call.call_id, "output": json.dumps(steps[-1].result)}
             )
         save()
-    conversation.turns.append(Turn(role="assistant", text=text, steps=steps, at=_now()))
+    conversation.turns.append(Turn(role="assistant", text=text, steps=steps, at=now()))
 
 
 async def _respond(client: AsyncOpenAI, model: str, items: list, schemas: list, at_limit: bool, publish: Publish):
@@ -153,8 +154,4 @@ def _trim_earlier_outputs(items: list[dict]) -> None:
 def _as_input(item: Any) -> dict:
     """An output item as the next request's input: the same item, without empty fields."""
     return item.model_dump(exclude_none=True)
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
 

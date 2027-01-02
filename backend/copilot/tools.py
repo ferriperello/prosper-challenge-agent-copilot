@@ -11,7 +11,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 from typing import Any
 
 from loguru import logger
@@ -24,7 +23,7 @@ from calls import funnel
 from calls.redact import redact_record, redact_text
 from runtime import AgentChoice
 from scenarios import RUNS_PER_SCENARIO, Scenario, ScenarioRunner
-from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore
+from storage import AgentStore, CallLog, FeedbackStore, ScenarioStore, now
 from storage.agents import slug
 
 from .conversation import Conversation, Proposal
@@ -345,7 +344,7 @@ class CopilotTools:
         run = {
             "target": target,
             "graph": _dump(graph),
-            "started_at": _now(),
+            "started_at": now(),
             "status": "running",
             "progress": [{"scenario_id": s.id, "name": s.name, "done": 0, "of": RUNS_PER_SCENARIO} for s in chosen],
             "results": [],
@@ -369,10 +368,10 @@ class CopilotTools:
         # The stored run shows the failure instead of staying "running"; the round then
         # sees the error as this tool's result.
         except Exception as error:
-            run.update(status="error", error=str(error), ended_at=_now())
+            run.update(status="error", error=str(error), ended_at=now())
             self.deps.scenarios.save_run(self.agent_id, run)
             raise
-        run.update(status="done", results=[r.model_dump(mode="json") for r in results], ended_at=_now())
+        run.update(status="done", results=[r.model_dump(mode="json") for r in results], ended_at=now())
         self.deps.scenarios.save_run(self.agent_id, run)
 
         summaries = [_summarise(r) for r in results]
@@ -462,7 +461,3 @@ def _summarise(result) -> dict:
         # The scenario's caller is made up, so its transcript has nothing to redact.
         summary["failed_transcript"] = failed.record.model_dump(mode="json")["transcript"]
     return summary
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")

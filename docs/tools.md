@@ -13,10 +13,11 @@ A tool is a function the LLM can call that does work and returns a result, witho
 
 They work on a `SlotCalendar`, which keeps the slots and the bookings together. Only `SlotCalendar.book` changes them, and it refuses a slot that's taken or doesn't exist.
 
-**The demo calendar** (`SlotCalendar.week_from(date.today())` in `bot.py`):
-- the five weekdays starting on the day the server starts (from a Saturday or Sunday, the next Monday);
+**The demo calendar** (`SlotCalendar.week_from(date.today() + timedelta(days=1))` in `bot.py`):
+- the five weekdays starting the day after the server starts (from a Saturday or Sunday, the next Monday), so no call is offered a time earlier today that has passed. A server left running for days still offers the week it started with;
 - six slots a day: 9, 10 and 11 AM, and 2, 3 and 4 PM;
 - **one calendar for the whole process.** A slot booked in one call is taken in the next. Everything resets when the server restarts.
+- **Bookings match on the caller's full name only.** `find_booking` and `cancel_booking` take the name, with no second check such as a date of birth. The seed's flagged issue "ask date of birth" is the clinic asking for that, for the Copilot to handle.
 
 **Scenario calendars** are fresh for every call, built by `fresh_tools` in `bot.py` ([scenarios.md](scenarios.md)). `week_from` takes three settings for them:
 - `free_slots=N` books every slot after the first N for `"another caller"`, so 0 is a full week;

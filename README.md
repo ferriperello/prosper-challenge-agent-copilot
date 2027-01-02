@@ -28,7 +28,7 @@ make dev                # backend on :7860 and the editor on http://localhost:51
 
 Open http://localhost:5173 and pick an agent. `make help` lists all targets.
 
-The Copilot runs on `gpt-5.5` by default, and scenario runs on `gpt-5.4` (the simulated caller) and `gpt-5.4-mini` (the judge). If your key can't use one of them, set `COPILOT_MODEL`, `CALLER_MODEL` or `JUDGE_MODEL` in `backend/.env`; otherwise the Copilot's chat shows "The round failed:" with OpenAI's error.
+The Copilot runs on `gpt-5.5` by default, and scenario runs on `gpt-5.4` (the simulated caller) and `gpt-5.4-mini` (the judge). If your key can't use one of them, set `COPILOT_MODEL`, `CALLER_MODEL` or `JUDGE_MODEL` in `backend/.env`; otherwise the Copilot's chat shows "The round failed:" with OpenAI's error. Values in `backend/.env` win over variables exported in your shell, so a key exported for other work is never used here by mistake.
 
 **Without the editor:** `make run` starts the backend alone. Its URL, `http://localhost:7860/client`, is Pipecat's prebuilt browser client: click **Connect**, allow the microphone, and talk to the `scheduler` agent's latest version.
 

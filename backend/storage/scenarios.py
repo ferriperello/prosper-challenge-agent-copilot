@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .agents import AGENT_ID, agent_folder, slug
-from .files import read_json, write_json
+from .files import RECORD_ID, read_json, write_json
 
 
 class UnknownScenarioError(LookupError):
@@ -73,6 +73,18 @@ class ScenarioStore:
             return []
         return [read_json(p) for p in sorted(folder.glob("*.json"))]
 
+    def stop_unfinished_runs(self) -> None:
+        """Mark every run still "running" as stopped, for a server that just started.
+
+        A run is a task in the server process, so none survives a restart; without this,
+        a run cut short would read as running forever.
+        """
+        # `glob("*/runs/*.json")` finds the run files of every agent folder.
+        for path in sorted(self._agents.glob("*/runs/*.json")):
+            run = read_json(path)
+            if run.get("status") == "running":
+                write_json(path, {**run, "status": "error", "error": "The server restarted before the run finished."})
+
     def _scenario_file(self, agent_id: str, scenario_id: str) -> Path:
         path = agent_folder(self._agents, agent_id) / "scenarios" / f"{scenario_id}.json"
         # Ids follow the agent id rules, so a request can't point outside the folder.
@@ -82,7 +94,7 @@ class ScenarioStore:
 
     def _run_file(self, agent_id: str, run_id: str) -> Path:
         path = agent_folder(self._agents, agent_id) / "runs" / f"{run_id}.json"
-        # Run ids are times and hex, like call ids: letters, digits and dashes only.
-        if not all(c.isalnum() or c == "-" for c in run_id) or not path.is_file():
+        # Run ids are times and hex, like call ids.
+        if not RECORD_ID.fullmatch(run_id) or not path.is_file():
             raise UnknownRunError(run_id)
         return path

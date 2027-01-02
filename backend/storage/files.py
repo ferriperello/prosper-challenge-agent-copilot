@@ -10,7 +10,13 @@ import os
 
 # `tempfile` creates temporary files with unique names.
 import tempfile
+# `re` is the standard regular-expression module.
+import re
 from pathlib import Path
+
+# An id that names a file, such as a call or run id: ASCII letters, digits and dashes
+# only, so a request can't point outside its folder.
+RECORD_ID = re.compile(r"[A-Za-z0-9-]+")
 
 
 def read_json(path: Path) -> dict:

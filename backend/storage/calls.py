@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .agents import agent_folder
-from .files import read_json, write_json
+from .files import RECORD_ID, read_json, write_json
 
 
 class UnknownCallError(LookupError):
@@ -44,8 +44,7 @@ class CallLog:
 
     def get_call(self, agent_id: str, call_id: str) -> dict:
         path = agent_folder(self._agents, agent_id) / "calls" / f"{call_id}.json"
-        # Call ids are times and hex: letters, digits and dashes only, so a request
-        # can't point outside the folder.
-        if not all(c.isalnum() or c == "-" for c in call_id) or not path.is_file():
+        # Call ids are times and hex, so a request can't point outside the folder.
+        if not RECORD_ID.fullmatch(call_id) or not path.is_file():
             raise UnknownCallError(call_id)
         return read_json(path)

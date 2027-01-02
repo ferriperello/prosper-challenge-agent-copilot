@@ -16,7 +16,7 @@
 
 import inspect
 import os
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -49,8 +49,8 @@ load_dotenv(Path(__file__).parent / ".env", override=True)
 
 
 # One calendar for the whole process, so bookings carry over from call to call.
-# The week starts today, when the server starts.
-TOOLS = scheduling_tools(SlotCalendar.week_from(date.today()))
+# The week starts tomorrow, so no call is offered a time earlier today that has passed.
+TOOLS = scheduling_tools(SlotCalendar.week_from(date.today() + timedelta(days=1)))
 
 
 def fresh_tools(setup: CalendarSetup) -> dict:
@@ -67,6 +67,8 @@ seed_if_empty(DATA, Path(__file__).parent / "seed")
 STORE = AgentStore(DATA)
 CALLS = CallLog(DATA)
 SCENARIOS = ScenarioStore(DATA)
+# Runs are tasks in this process: any still marked running were cut short by a restart.
+SCENARIOS.stop_unfinished_runs()
 FEEDBACK = FeedbackStore(DATA)
 
 OPENAI = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])

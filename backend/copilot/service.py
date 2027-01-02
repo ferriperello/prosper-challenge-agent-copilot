@@ -4,13 +4,12 @@
 #
 
 import asyncio
-from datetime import datetime, timezone
 
 from openai import AsyncOpenAI
 
 from api.models import AgentGraph
 from agent_builder import has_errors
-from storage import ConversationStore
+from storage import ConversationStore, now
 
 from .conversation import Conversation, Turn
 from .events import EventType, RoundFeed
@@ -72,7 +71,7 @@ class CopilotService:
         """Add your message and start a round on it, in the background."""
         self._refuse_while_running(agent_id)
         conversation = self.current(agent_id)
-        conversation.turns.append(Turn(role="user", text=message, at=_now()))
+        conversation.turns.append(Turn(role="user", text=message, at=now()))
         conversation.status = "running"
         self._save(agent_id, conversation)
         self.feed.start(agent_id)
@@ -110,7 +109,7 @@ class CopilotService:
             self.deps.agents.save_layout(agent_id, {**self.deps.agents.get_layout(agent_id), **proposal.layout})
         for scenario in proposal.scenarios:
             self.deps.scenarios.save_scenario(agent_id, scenario)
-        addressed = {"at": _now(), "conversation": conversation.id, "summary": proposal.summary or ""}
+        addressed = {"at": now(), "conversation": conversation.id, "summary": proposal.summary or ""}
         for issue_id in proposal.addresses:
             self.deps.feedback.mark_addressed(agent_id, issue_id, addressed)
         conversation.proposal = None
@@ -152,7 +151,7 @@ class CopilotService:
         # Any failure ends the round visibly instead of leaving it "running".
         except Exception as error:
             conversation.status = "error"
-            conversation.turns.append(Turn(role="assistant", text=f"The round failed: {error}", at=_now()))
+            conversation.turns.append(Turn(role="assistant", text=f"The round failed: {error}", at=now()))
             self._save(agent_id, conversation)
             await publish("error", {"message": str(error) or type(error).__name__})
 
@@ -162,7 +161,3 @@ class CopilotService:
 
     def _save(self, agent_id: str, conversation: Conversation) -> None:
         self.conversations.save(agent_id, conversation.model_dump(mode="json"))
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()

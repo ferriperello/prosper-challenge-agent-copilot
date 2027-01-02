@@ -6,19 +6,18 @@
 
 import asyncio
 from collections.abc import Iterable
-from contextlib import contextmanager
 from dataclasses import asdict
-from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from agent_builder import has_errors, validate
 from runtime import AgentChoice
 from scenarios import RUNS_PER_SCENARIO, Scenario, ScenarioRunner
-from storage import AgentStore, ScenarioStore, UnknownAgentError, UnknownRunError, UnknownScenarioError
+from storage import AgentStore, ScenarioStore, UnknownScenarioError, now
 
 from .models import IssueModel, IssuesResponse
+from .not_found import not_found
 from .scenario_models import LastResult, RunRequest, ScenarioItem, ScenarioRun
 
 
@@ -38,7 +37,7 @@ def create_scenario_router(
     @router.get("/agents/{agent_id}/scenarios", response_model=list[ScenarioItem])
     async def list_scenarios(agent_id: str):
         """Each scenario, with the result of the latest run that tested it."""
-        with _not_found():
+        with not_found():
             latest = _latest_results(scenarios.list_runs(agent_id))
             return [
                 ScenarioItem(scenario=Scenario.model_validate(s), last_result=latest.get(s["id"]))
@@ -47,7 +46,7 @@ def create_scenario_router(
 
     @router.delete("/agents/{agent_id}/scenarios/{scenario_id}", status_code=204)
     async def delete_scenario(agent_id: str, scenario_id: str):
-        with _not_found():
+        with not_found():
             scenarios.delete_scenario(agent_id, scenario_id)
 
     @router.post(
@@ -61,7 +60,7 @@ def create_scenario_router(
 
         Refused with the issues when the draft has errors, since no call could run.
         """
-        with _not_found():
+        with not_found():
             graph = store.get_draft(agent_id)
             issues = [IssueModel(**asdict(i)) for i in validate(graph, tool_names)]
             if has_errors(issues):
@@ -71,7 +70,7 @@ def create_scenario_router(
             run = {
                 "target": "draft",
                 "graph": graph,
-                "started_at": _now(),
+                "started_at": now(),
                 "status": "running",
                 "progress": [
                     {"scenario_id": s.id, "name": s.name, "done": 0, "of": RUNS_PER_SCENARIO} for s in chosen
@@ -86,7 +85,7 @@ def create_scenario_router(
 
     @router.get("/agents/{agent_id}/runs/{run_id}", response_model=ScenarioRun)
     async def get_run(agent_id: str, run_id: str):
-        with _not_found():
+        with not_found():
             return ScenarioRun.model_validate(scenarios.get_run(agent_id, run_id))
 
     async def _run(agent_id: str, run: dict, chosen: list[Scenario]) -> None:
@@ -108,7 +107,7 @@ def create_scenario_router(
         except Exception as error:
             run["status"] = "error"
             run["error"] = str(error)
-        run["ended_at"] = _now()
+        run["ended_at"] = now()
         scenarios.save_run(agent_id, run)
 
     return router
@@ -140,15 +139,3 @@ def _latest_results(runs: list[dict]) -> dict[str, LastResult]:
             )
     return latest
 
-
-@contextmanager
-def _not_found():
-    """Turn an unknown agent, scenario or run id into a 404 response."""
-    try:
-        yield
-    except (UnknownAgentError, UnknownScenarioError, UnknownRunError) as error:
-        raise HTTPException(404, f"Not found: {error}") from error
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")

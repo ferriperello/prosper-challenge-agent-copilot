@@ -12,10 +12,10 @@
 # it works on frozen dataclasses, which can't be changed in place.
 import json
 from dataclasses import replace
-from datetime import datetime, timezone
 from typing import Mapping, Optional
 
 from agent_builder.tool import Tool
+from storage import now
 
 from .choice import AgentChoice
 
@@ -25,7 +25,7 @@ class CallRecorder:
 
     def __init__(self, choice: AgentChoice):
         self._choice = choice
-        self._started_at = _now()
+        self._started_at = now()
         self._nodes: list[str] = []
         self._tool_calls: list[dict] = []
 
@@ -71,7 +71,7 @@ class CallRecorder:
             record["graph"] = choice.graph
         record.update(
             started_at=self._started_at,
-            ended_at=_now(),
+            ended_at=now(),
             ended_by=ended_by,
             nodes=self._nodes,
             tool_calls=self._tool_calls,
@@ -158,8 +158,3 @@ def _text(content) -> str:
         return " ".join(p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") == "text").strip()
     # An assistant message that only calls a tool has no content.
     return ""
-
-
-def _now() -> str:
-    # ISO 8601 in UTC, to the second, such as "2026-12-27T16:30:05+00:00".
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")

@@ -240,6 +240,26 @@ def test_an_unknown_run(tmp_path, scheduler):
         ScenarioStore(tmp_path).get_run(scheduler, "../draft")
 
 
+def test_a_run_id_is_ascii_letters_digits_and_dashes(tmp_path, scheduler):
+    scenarios = ScenarioStore(tmp_path)
+    run_id = scenarios.create_run(scheduler, {"status": "done"})
+    # A non-ASCII letter, which `str.isalnum` would have let through.
+    with pytest.raises(UnknownRunError):
+        scenarios.get_run(scheduler, run_id.replace("T", "Ṫ"))
+
+
+def test_a_restart_stops_the_runs_left_running(tmp_path, scheduler):
+    scenarios = ScenarioStore(tmp_path)
+    cut_short = scenarios.create_run(scheduler, {"status": "running"})
+    finished = scenarios.create_run(scheduler, {"status": "done"})
+
+    scenarios.stop_unfinished_runs()
+
+    stopped = scenarios.get_run(scheduler, cut_short)
+    assert (stopped["status"], stopped["error"]) == ("error", "The server restarted before the run finished.")
+    assert scenarios.get_run(scheduler, finished) == {"id": finished, "status": "done"}
+
+
 def test_the_seed_brings_its_scenarios(tmp_path):
     data = tmp_path / "data"
     seed_if_empty(data, BACKEND / "seed")

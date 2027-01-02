@@ -2,6 +2,7 @@
 
 from .agents import AgentStore, UnknownAgentError, UnknownVersionError
 from .calls import CallLog, UnknownCallError
+from .clock import now
 from .conversations import ConversationStore
 from .feedback import FeedbackStore, UnknownIssueError
 from .scenarios import ScenarioStore, UnknownRunError, UnknownScenarioError
@@ -19,5 +20,6 @@ __all__ = [
     "UnknownRunError",
     "UnknownScenarioError",
     "UnknownVersionError",
+    "now",
     "seed_if_empty",
 ]

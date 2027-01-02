@@ -119,6 +119,7 @@ Validating in the browser instead was rejected for two reasons:
 | No authentication, rate limits or graph size limit; the API accepts requests from any origin, Pipecat's runner default | One local user | All three, on every route, with requests accepted only from the editor's own origin |
 | One editor at a time, no conflict handling between tabs | One local user | Version checks on save, or live collaborative editing |
 | The calendar is in memory, shared by all calls, and reset on restart | Bookings stay visible across calls with no real system | The clinic's scheduling system, behind the same tools |
+| Finding and cancelling a booking matches on the caller's name only | The seed has the clinic asking for a date of birth as a flagged issue, for the Copilot to handle | A second fact, such as the date of birth or phone number, checked by the tool before it shows or cancels a booking |
 | Only two tools, from a fixed catalog (Phase 2 adds two more) | Scheduling is the main use case, and the scope stays small | A catalog of integrations built by engineers |
 | Tool arguments and results are sent to the browser in full | The transcript shows what the agent did | Report only to authorised editor sessions, and redact patient data per tool |
 | Docker isn't part of the run steps | WebRTC over UDP inside containers on macOS risks the live demo | Containers, as below |

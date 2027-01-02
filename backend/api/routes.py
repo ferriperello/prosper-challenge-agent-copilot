@@ -3,22 +3,18 @@
 # the server and the tests each pass their own.
 #
 
-# `contextmanager` turns a generator into something usable in a `with` block:
-# code before `yield` runs on entry, and an exception inside the block surfaces at `yield`.
-from contextlib import contextmanager
-
 # `asdict` turns a dataclass instance into a dict of its fields.
 from dataclasses import asdict
 from typing import Mapping
 
 # `APIRouter` groups routes; the server adds them to its app with `include_router`.
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from agent_builder import has_errors, validate
 from agent_builder.schema import DEFAULT_MODEL, DEFAULT_VOICE_ID
 from agent_builder.tool import Tool
-from storage import AgentStore, UnknownAgentError
+from storage import AgentStore
 
 from .models import (
     AgentDetail,
@@ -32,6 +28,7 @@ from .models import (
     ValidateRequest,
     VersionSaved,
 )
+from .not_found import not_found
 
 
 def create_router(store: AgentStore, tools: Mapping[str, Tool]) -> APIRouter:
@@ -61,7 +58,7 @@ def create_router(store: AgentStore, tools: Mapping[str, Tool]) -> APIRouter:
     # have, so the editor doesn't send back defaults that were never there.
     @router.get("/agents/{agent_id}", response_model=AgentDetail, response_model_exclude_unset=True)
     async def get_agent(agent_id: str):
-        with _not_found():
+        with not_found():
             graph = store.get_draft(agent_id)
             return AgentDetail(
                 id=agent_id,
@@ -74,7 +71,7 @@ def create_router(store: AgentStore, tools: Mapping[str, Tool]) -> APIRouter:
     @router.put("/agents/{agent_id}/draft", response_model=IssuesResponse, response_model_exclude_unset=True)
     async def save_draft(agent_id: str, update: DraftUpdate):
         """Write only the fields sent, so a layout save never overwrites a graph changed elsewhere."""
-        with _not_found():
+        with not_found():
             if update.graph is not None:
                 store.save_draft(agent_id, _raw(update.graph))
             if update.layout is not None:
@@ -89,7 +86,7 @@ def create_router(store: AgentStore, tools: Mapping[str, Tool]) -> APIRouter:
     )
     async def save_version(agent_id: str):
         """Save the draft as a new version; refused with the issues when it has errors."""
-        with _not_found():
+        with not_found():
             issues = issues_of(store.get_draft(agent_id))
             if has_errors(issues):
                 body = IssuesResponse(issues=issues).model_dump(exclude_unset=True)
@@ -110,15 +107,6 @@ def create_router(store: AgentStore, tools: Mapping[str, Tool]) -> APIRouter:
 
     return router
 
-
-@contextmanager
-def _not_found():
-    """Turn an unknown agent id into a 404 response."""
-    try:
-        yield
-    except UnknownAgentError as error:
-        # `raise ... from error` keeps the original exception attached, for logs.
-        raise HTTPException(404, f"No agent '{error}'.") from error
 
 
 def _starter_graph(name: str) -> dict:
