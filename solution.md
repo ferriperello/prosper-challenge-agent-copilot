@@ -1,6 +1,43 @@
 # Solution
 
-How to run it is in [README.md](README.md). This document covers what was built and why.
+This document covers what was built and why. [README.md](README.md) has the full run steps.
+
+## Review it in 5 minutes
+
+```bash
+cp backend/.env.example backend/.env   # then fill in OPENAI_API_KEY and ELEVENLABS_API_KEY
+make install && make frontend-install && make dev
+```
+
+Then:
+1. Open http://localhost:5173 and pick **Demo1 Scheduler**.
+2. Click **Show calls** on the canvas: 11 production calls reach `offer_times`, and only 5 reach `confirm`.
+3. Open the Copilot with the floating button, bottom left, and send "What's wrong with the calls? Start with the biggest problem: reproduce it with a scenario, fix it, and propose. Leave the rest for later." (demo step 2). In a few minutes it proposes a fix, with scenario scores, as a diff on the canvas.
+
+[docs/demo/demo-script.md](docs/demo/demo-script.md) is the full walk-through, with the exact messages to type.
+
+### What you need
+
+- **Python 3.11+** with uv, and **Node.js 20.19+ or 22.12+** with npm.
+- **An OpenAI key and an ElevenLabs key.** ElevenLabs is needed for voice calls only.
+- **Models:** the Copilot runs on `gpt-5.5`, the simulated caller of a scenario on `gpt-5.4`, and its judge on `gpt-5.4-mini`. Each model can be set in `backend/.env` (`COPILOT_MODEL`, `CALLER_MODEL`, `JUDGE_MODEL`). If your key can't use one of them, the first round fails, and the chat shows "The round failed:" followed by OpenAI's error; set `COPILOT_MODEL` to a model your key has.
+- **Cost:** `make test` needs no keys and costs nothing. `make test-live` and the demo make real OpenAI calls. The full demo takes about 20 minutes, and each Copilot round costs from a few cents to a dollar.
+- **For a voice call:** a current desktop browser with WebRTC, and a microphone. `localhost` counts as a secure origin, so the browser asks for the microphone with no HTTPS. With no microphone, type the caller's turns in the call panel.
+
+One seeded scenario, "A caller who wants to cancel", fails on purpose: it shows a flaw that the demo leaves unfixed. The [problems table](docs/demo/demo-script.md#the-problems-in-demo1-scheduler) in the demo script lists it with the others.
+
+### The challenge, requirement by requirement
+
+| Requirement | Where it's met | Demo step |
+|---|---|---|
+| Edit an agent as a graph of nodes | The editor: the canvas, and the side panel for a card or an arrow | Any time: click a card and edit it |
+| Create an agent | The agents list: **New agent**, empty or from a clinic's guidelines | 12 |
+| Place a test call from the UI | **Test call**, top right: a voice call to the draft or the latest version, with the active node lit on the canvas | 4, 6 |
+| A Copilot integrated in the UI | The Copilot dock, left of the canvas; its proposals show on the canvas as a diff | 2, 3 |
+| Initial implementation from guidelines | **New agent** with guidelines: the Copilot builds the graph, writes a scenario per guideline, runs them and proposes | 12 |
+| Production iteration from flagged issues | The Copilot reads the flagged issues, reproduces each with a failing scenario, fixes it and proposes | 5 |
+| Detection from call data | **Show calls** paints the funnel on the canvas; the Copilot reads the funnel, then the calls it points at | 1, 2 |
+| Mocked calls and flagged issues | The seed: 12 generated calls and 3 flagged issues for Demo1 Scheduler | [The problems](docs/demo/demo-script.md#the-problems-in-demo1-scheduler) |
 
 ## Phase 1 — The agent builder
 
@@ -125,7 +162,6 @@ It covers both of the team's jobs with one loop:
 - **The calls overlay** paints the production funnel on the canvas: how many calls reached each node and took each edge, and where they ended. The problem is visible before the Copilot says a word.
 - **The Copilot dock**, on the left, collapses to a floating button. The chat shows each step in words as it happens ("Read the call funnel", "Ran scenarios on the draft"), each scenario's score under its step, with scores that open the run.
 - **The review.** While a proposal waits, the canvas is locked and shows it: added cards and edges green, changed amber, removed red and faded, a renamed node as one change. A **Changes** tab lists each change in words; the side panel shows each changed field before and after, as a word diff. **Accept** and **Discard** sit across the top of the canvas.
-- **The Scenarios tab** lists the agent's scenarios and runs them, and a run opens in the right column with each call's transcript, checks and verdicts.
 
 ### Where to find things
 

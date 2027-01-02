@@ -17,27 +17,24 @@ The editor is a React app in `frontend/`. Pipecat's dev runner also ships a **pr
 
 ## Quickstart
 
-Requires **Python 3.11+** and [**uv**](https://docs.astral.sh/uv/getting-started/installation/) (uv will fetch a matching Python for you if needed). First copy `backend/.env.example` to `backend/.env` and fill in `OPENAI_API_KEY` and `ELEVENLABS_API_KEY`. Then, from the repo root:
+Requires **Python 3.11+** with [**uv**](https://docs.astral.sh/uv/getting-started/installation/) (uv fetches a matching Python if needed), and **Node.js 20.19+ or 22.12+** with npm. From the repo root:
 
 ```bash
-make install   # uv sync — creates backend/.venv and installs from uv.lock
-make run       # uv run python bot.py
-```
-
-Open the URL it prints (default `http://localhost:7860/client`), click **Connect**, allow mic access, and talk to the agent. `Ctrl+C` to stop. (`make help` lists all targets.)
-
-### The editor
-
-Also requires **Node.js** with npm.
-
-```bash
+cp backend/.env.example backend/.env   # then fill in OPENAI_API_KEY and ELEVENLABS_API_KEY
+make install            # uv sync: creates backend/.venv from uv.lock
 make frontend-install   # npm ci in frontend/
-make dev                # backend on :7860 and editor on http://localhost:5173; Ctrl+C stops both
+make dev                # backend on :7860 and the editor on http://localhost:5173; Ctrl+C stops both
 ```
+
+Open http://localhost:5173 and pick an agent. `make help` lists all targets.
+
+The Copilot runs on `gpt-5.5` by default, and scenario runs on `gpt-5.4` (the simulated caller) and `gpt-5.4-mini` (the judge). If your key can't use one of them, set `COPILOT_MODEL`, `CALLER_MODEL` or `JUDGE_MODEL` in `backend/.env`; otherwise the Copilot's chat shows "The round failed:" with OpenAI's error.
+
+**Without the editor:** `make run` starts the backend alone. Its URL, `http://localhost:7860/client`, is Pipecat's prebuilt browser client: click **Connect**, allow the microphone, and talk to the `scheduler` agent's latest version.
 
 Agents, calls, scenarios, flagged issues and Copilot conversations live in `backend/data/`, which git ignores. On its first start, the backend fills it from the committed `backend/seed/`, so you begin with two demo agents: **Demo1 Scheduler** (id `scheduler`), with its production calls and flagged issues, and **Demo2 Arrange** (id `arrange`), a small agent with its cards scattered on the canvas. To start over, or to pick up seeds added later, stop the backend, delete `backend/data/`, and start it again.
 
-`make test` runs the backend and frontend tests. `make test-live` runs the backend tests that make real OpenAI calls; they cost money, so `make test` leaves them out. After changing a backend route, run `make client` while the backend runs, to regenerate the editor's API client.
+`make test` runs the backend and frontend tests; it needs no API keys. `make test-live` runs the backend tests that make real OpenAI calls; they take minutes and cost money, so `make test` leaves them out. After changing a backend route, run `make client` while the backend runs, to regenerate the editor's API client.
 
 Prefer raw `uv`? The same commands without `make`:
 

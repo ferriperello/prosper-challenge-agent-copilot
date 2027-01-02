@@ -6,17 +6,7 @@ The Copilot's answers vary from run to run. The "You should see" notes describe 
 
 ## The page
 
-**The agents list** (http://localhost:5173) lists the agents; **New agent** creates one, from a name and, optionally, a clinic's guidelines for the Copilot to build from.
-
-**The editor** opens an agent:
-- **Top bar:** the agent's name, **Save version** (freezes the draft as a numbered version, which production calls run) and **Test call** (a voice call to the draft or the latest version).
-- **Canvas**, in the middle: one card per node and one arrow per edge, read left to right like a call. **Show calls** paints the production calls on it: how many calls reached each card and took each arrow, and where calls ended.
-- **Copilot**, on the left: the floating button opens the chat. Each step the Copilot takes shows as a line in words, and a scenario score opens its run.
-- **Strip**, under the canvas: **Issues** (the validator's errors and warnings), **Scenarios** (the agent's tests: run them, open a run), and, while a proposal waits, **Changes** (what the Copilot changed).
-- **Right column:** the selected card or arrow, the test call, or a scenario run, with each call's transcript, checks and verdicts.
-- **While a proposal waits,** the canvas shows it as a diff (green added, amber changed, red removed) and is locked; **Accept** and **Discard** sit across its top.
-
-**Where the production data is:**
+The editor's parts, and where each thing is, are in [Where to find things](../../solution.md#where-to-find-things) in `solution.md`. For the demo, here is where the production data is:
 - **The calls, counted:** **Show calls** on the canvas.
 - **The calls, one by one, and the flagged issues:** they have no page of their own. The Copilot reads them (its steps say "Read the flagged issues", "Read call …") and quotes them in its replies and summaries. To read them yourself: `curl localhost:7860/agents/scheduler/feedback`, `curl localhost:7860/agents/scheduler/calls`, and `curl localhost:7860/agents/scheduler/calls/<call id>`, or the JSON files in `backend/data/agents/scheduler/feedback/` and `calls/`.
 
@@ -70,7 +60,7 @@ Click **Accept**.
 
 ### 4. A voice test call
 
-Click **Test call**, keep **Draft**, connect, and book an appointment by voice. After the booking, the call moves on: `confirm` lights up, the agent reads the booking back and says goodbye.
+Click **Test call**, keep **Draft**, connect, and book an appointment by voice. This needs a current desktop browser with WebRTC and a microphone; `localhost` counts as a secure origin, so the browser asks for the microphone with no HTTPS. With no microphone, type the caller's turns in the call panel. After the booking, the call moves on: `confirm` lights up, the agent reads the booking back and says goodbye.
 
 ### 5. A flagged issue only a transcript shows
 

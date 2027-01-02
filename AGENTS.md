@@ -4,7 +4,7 @@ Voice AI for healthcare scheduling. An agent is a graph of nodes (Pipecat Flows)
 
 ## Run
 
-From the repo root, with Python 3.11+ and `uv`, and Node.js with npm for the editor:
+From the repo root, with Python 3.11+ and `uv`, and Node.js 20.19+ or 22.12+ with npm for the editor:
 
 ```bash
 make install            # create backend/.venv from uv.lock
