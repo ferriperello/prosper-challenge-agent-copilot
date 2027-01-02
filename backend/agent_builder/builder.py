@@ -18,7 +18,7 @@ from pipecat_flows import FlowManager, FlowsFunctionSchema, NodeConfig
 
 from .schema import AgentConfig, Edge, Node
 from .tool import Tool
-from .validation import Issue, check_graph, check_shape, has_errors
+from .validation import Issue, check_content, check_graph, check_shape, has_errors
 
 
 # `class X(ValueError)` makes X a subclass of ValueError, so existing
@@ -62,8 +62,9 @@ class AgentBuilder:
         tools: Mapping[str, Tool],
         on_node: Optional[Callable[[str], Awaitable[None]]] = None,
     ) -> "AgentBuilder":
-        # Shape errors stop here, before from_dict can raise KeyError.
-        issues = check_shape(data)
+        # Shape errors stop here, before from_dict can raise KeyError; content errors
+        # too, since OpenAI would refuse them once the call starts.
+        issues = check_shape(data) + check_content(data)
         if has_errors(issues):
             raise InvalidAgentError(issues)
         return cls(AgentConfig.from_dict(data), tools, on_node)

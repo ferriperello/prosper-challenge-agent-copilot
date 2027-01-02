@@ -140,6 +140,36 @@ def test_shape_issues_hide_graph_issues(agent):
     assert validate(agent, TOOLS.keys()) == [Issue("error", "The agent has no 'name'.")]
 
 
+def test_a_bad_field_schema_doesnt_hide_graph_issues(agent):
+    node(agent, "offer_times")["edges"][0]["properties"]["slot"] = "string"
+    node(agent, "greeting")["edges"][0]["target"] = "reschedule"  # no such node
+    messages = [issue.message for issue in validate(agent, TOOLS.keys())]
+    assert any(m.startswith("Field 'slot' of 'select_time' in 'offer_times'") for m in messages)
+    assert any("goes to 'reschedule', which does not exist." in m for m in messages)
+
+
+def test_shape_issues_come_with_the_content_issues_but_not_the_graph_ones(agent):
+    del agent["name"]
+    node(agent, "confirm")["task_messages"] = [{"role": "bot", "content": "Say goodbye."}]
+    node(agent, "confirm")["end"] = False  # a dead end, a graph issue
+    assert validate(agent, TOOLS.keys()) == [
+        Issue("error", "The agent has no 'name'."),
+        Issue(
+            "error",
+            "Task message 1 of 'confirm' needs a 'role': one of system, developer, user, assistant.",
+            "confirm",
+        ),
+    ]
+
+
+def test_a_broken_container_is_reported_once(agent):
+    # Not an object, so its fields aren't checked one by one: the shape issue says it all.
+    node(agent, "offer_times")["edges"][0]["properties"] = ["slot"]
+    assert validate(agent, TOOLS.keys()) == [
+        Issue("error", "'select_time' in 'offer_times' has 'properties' that is not an object.", "offer_times", "select_time")
+    ]
+
+
 # ---- graph errors -----------------------------------------------------------
 
 
@@ -252,6 +282,12 @@ def test_builder_refuses_graph_errors_with_every_issue(agent):
 
 def test_builder_refuses_missing_field_without_key_error(agent):
     del node(agent, "greeting")["edges"][0]["description"]
+    with pytest.raises(InvalidAgentError):
+        AgentBuilder.from_dict(agent, TOOLS)
+
+
+def test_builder_refuses_a_bad_field_schema(agent):
+    node(agent, "offer_times")["edges"][0]["properties"]["slot"] = "string"
     with pytest.raises(InvalidAgentError):
         AgentBuilder.from_dict(agent, TOOLS)
 

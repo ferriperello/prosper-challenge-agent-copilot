@@ -3,10 +3,14 @@
 # without raising. The editor shows the list, saving and calling refuse errors,
 # and the builder refuses to compile a graph with errors.
 #
-# Two stages run in order:
+# Three stages:
 #   1. shape: the raw dict has the fields and container types that
 #      AgentConfig.from_dict needs, so building it cannot fail;
-#   2. graph: rules over the typed AgentConfig (targets, names, reachability).
+#   2. content: what from_dict copies without reading, but OpenAI refuses when a call
+#      starts: each edge field's JSON schema, each task message's role and text;
+#   3. graph: rules over the typed AgentConfig (targets, names, reachability).
+# Content issues never stop the graph checks; shape issues do, since the graph checks
+# need the typed agent.
 #
 
 # `re` is the standard regular-expression module.
@@ -59,12 +63,13 @@ GraphCheck = Callable[[AgentConfig], Iterator[Issue]]
 
 def validate(data: dict, tool_names: Collection[str]) -> list[Issue]:
     """Return every issue in a raw agent dict; an empty list means it can run."""
+    content_issues = check_content(data)
     # Graph checks run only when the shape stage finds nothing: from_dict needs a clean shape.
     shape_issues = check_shape(data)
     if shape_issues:
-        return shape_issues
+        return shape_issues + content_issues
     # The caller passes the names of the tools that exist.
-    return check_graph(AgentConfig.from_dict(data), tool_names)
+    return content_issues + check_graph(AgentConfig.from_dict(data), tool_names)
 
 
 def has_errors(issues: list[Issue]) -> bool:
@@ -96,7 +101,8 @@ def check_shape(data: dict) -> list[Issue]:
         label = f"Node {position}" if _blank(name) else name
         if _blank(name):
             issues.append(_missing(f"Node {position} has no 'name'.", ref))
-        issues.extend(_check_messages_shape(node.get("task_messages", []), label, ref))
+        if not isinstance(node.get("task_messages", []), list):
+            issues.append(_missing(f"'{label}' has 'task_messages' that is not a list.", ref))
         issues.extend(_check_edges_shape(node.get("edges", []), label, ref))
         tools = node.get("tools", [])
         if not isinstance(tools, list) or not all(isinstance(x, str) for x in tools):
@@ -122,25 +128,42 @@ def _check_edges_shape(edges: object, label: str, node: str | None) -> list[Issu
         for key in ("function", "description", "target"):
             if _blank(edge.get(key)):
                 issues.append(_missing(f"'{edge_label}' in '{label}' has no '{key}'.", node, function))
-        properties = edge.get("properties", {})
-        if not isinstance(properties, dict):
+        if not isinstance(edge.get("properties", {}), dict):
             issues.append(_missing(f"'{edge_label}' in '{label}' has 'properties' that is not an object.", node, function))
-        else:
-            # `.items()` yields (key, value) pairs.
-            for field_name, schema in properties.items():
-                problem = _schema_problem(schema)
-                if problem:
-                    message = f"Field '{field_name}' of '{edge_label}' in '{label}' {problem}."
-                    issues.append(_missing(message, node, function))
         if not isinstance(edge.get("required", []), list):
             issues.append(_missing(f"'{edge_label}' in '{label}' has 'required' that is not a list.", node, function))
     return issues
 
 
-def _check_messages_shape(messages: object, label: str, node: str | None) -> list[Issue]:
+# ---- stage 2: content -------------------------------------------------------
+
+
+def check_content(data: dict) -> list[Issue]:
+    """Field schemas and task messages OpenAI would refuse, wherever their containers are sound.
+
+    A container of the wrong type is a shape issue, so it is skipped here.
+    """
+    nodes = data.get("nodes")
+    if not isinstance(nodes, list):
+        return []
+    issues = []
+    for position, node in enumerate(nodes, start=1):
+        if not isinstance(node, dict):
+            continue
+        name = node.get("name")
+        ref = name if isinstance(name, str) else ""
+        label = f"Node {position}" if _blank(name) else name
+        messages = node.get("task_messages", [])
+        if isinstance(messages, list):
+            issues.extend(_check_messages(messages, label, ref))
+        edges = node.get("edges", [])
+        if isinstance(edges, list):
+            issues.extend(_check_field_schemas(edges, label, ref))
+    return issues
+
+
+def _check_messages(messages: list, label: str, node: str | None) -> list[Issue]:
     """Task messages that OpenAI would refuse: each needs a known `role` and a text `content`."""
-    if not isinstance(messages, list):
-        return [_missing(f"'{label}' has 'task_messages' that is not a list.", node)]
     issues = []
     for position, message in enumerate(messages, start=1):
         if not isinstance(message, dict):
@@ -151,6 +174,25 @@ def _check_messages_shape(messages: object, label: str, node: str | None) -> lis
             issues.append(_missing(f"Task message {position} of '{label}' needs a 'role': one of {roles}.", node))
         if not isinstance(message.get("content"), str):
             issues.append(_missing(f"Task message {position} of '{label}' needs its text in 'content'.", node))
+    return issues
+
+
+def _check_field_schemas(edges: list, label: str, node: str | None) -> list[Issue]:
+    """Edge fields whose JSON schema OpenAI would refuse; named like the shape issues."""
+    issues = []
+    for position, edge in enumerate(edges, start=1):
+        properties = edge.get("properties", {}) if isinstance(edge, dict) else None
+        if not isinstance(properties, dict):
+            continue
+        stored = edge.get("function")
+        function = stored if isinstance(stored, str) else ""
+        edge_label = f"edge {position}" if _blank(stored) else stored
+        # `.items()` yields (key, value) pairs.
+        for field_name, schema in properties.items():
+            problem = _schema_problem(schema)
+            if problem:
+                message = f"Field '{field_name}' of '{edge_label}' in '{label}' {problem}."
+                issues.append(_missing(message, node, function))
     return issues
 
 
@@ -181,7 +223,7 @@ def _missing(message: str, node: str | None = None, function: str | None = None)
     return Issue("error", message, node, function)
 
 
-# ---- stage 2: graph ---------------------------------------------------------
+# ---- stage 3: graph ---------------------------------------------------------
 
 
 def check_graph(config: AgentConfig, tool_names: Collection[str]) -> list[Issue]:

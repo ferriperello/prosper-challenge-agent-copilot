@@ -46,9 +46,10 @@ An agent is a JSON document describing a conversation as a graph. Each **node** 
 
 `validate(data, tool_names)` in `backend/agent_builder/validation.py` takes an agent as a raw dict, and the names of the tools that exist, and returns every issue it finds, without raising. Each issue has a severity, a message, and the node and edge function it concerns, when it concerns one. A node without a usable name is named by its name as stored, or `""` when it has none, so the editor can still find its card; `node` is null only for an issue about the whole agent. Likewise an edge without a function is named by its function as stored, or `""` when it has none. `has_errors(issues)` says whether any issue is an error.
 
-It runs in two stages:
-1. **Shape:** the fields and container types that `AgentConfig.from_dict` needs. A required string field counts as missing when it's absent, not a string, or empty. It also catches what OpenAI would refuse only when a call starts: a task message needs a `role` (`system`, `developer`, `user` or `assistant`) and a text `content`, and each edge field needs a JSON schema object that says what it accepts (`type`, `enum`, `const`, `anyOf` or `oneOf`, with `type` one of JSON's types). This isn't a full JSON Schema check; it catches the usual mistake, such as `"string"` in place of `{"type": "string"}`. The model name isn't checked, since a list of models would go out of date.
-2. **Graph:** rules over the typed agent. They run only when the shape stage finds nothing, so while a field is missing, only shape issues are listed.
+It runs in three stages:
+1. **Shape:** the fields and container types that `AgentConfig.from_dict` needs. A required string field counts as missing when it's absent, not a string, or empty.
+2. **Content:** what `from_dict` copies without reading, but OpenAI refuses only when a call starts. A task message needs a `role` (`system`, `developer`, `user` or `assistant`) and a text `content`, and each edge field needs a JSON schema object that says what it accepts (`type`, `enum`, `const`, `anyOf` or `oneOf`, with `type` one of JSON's types). This isn't a full JSON Schema check; it catches the usual mistake, such as `"string"` in place of `{"type": "string"}`. A container of the wrong type is a shape issue, so its items aren't checked here. The model name isn't checked, since a list of models would go out of date.
+3. **Graph:** rules over the typed agent. They run only when the shape stage finds nothing, so while a field is missing, the list holds shape and content issues only. Content issues don't stop them: a bad field schema and an edge to a missing node are reported together.
 
 **Errors** (an agent with any of these can't be built):
 - a missing `name`, `initial_node` or `nodes` list; a node without `name`; an edge without `function`, `description` or `target`;
@@ -67,7 +68,7 @@ It runs in two stages:
 - a node that no path from `initial_node` reaches;
 - no node with `end: true` reachable from `initial_node`.
 
-**The builder refuses errors.** `AgentBuilder.from_dict(data, tools)` checks the shape before reading the dict, and the constructor checks the graph against the tools it's given. Either raises `InvalidAgentError`, a subclass of `ValueError` whose `issues` holds every issue found.
+**The builder refuses errors.** `AgentBuilder.from_dict(data, tools)` checks the shape and the content before reading the dict, and the constructor checks the graph against the tools it's given. Either raises `InvalidAgentError`, a subclass of `ValueError` whose `issues` holds every issue found.
 
 ## Traps
 
