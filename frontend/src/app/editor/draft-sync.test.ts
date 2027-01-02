@@ -1,5 +1,12 @@
 import scheduler from '../../../../backend/example_flow.json';
-import { AUTOSAVE_MS, type DraftApi, DraftSync, useSaveStatus, VALIDATE_MS } from './draft-sync';
+import {
+  AUTOSAVE_MS,
+  type DraftApi,
+  DraftSync,
+  pendingSave,
+  useSaveStatus,
+  VALIDATE_MS,
+} from './draft-sync';
 import { useEditorStore } from './editor.store';
 import type { Graph, Issue } from './editor.types';
 
@@ -124,6 +131,28 @@ describe('DraftSync', () => {
     sync.stop();
     await vi.advanceTimersByTimeAsync(0);
     expect(api.saveDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds a reopened editor back until the save it left when stopped has landed', async () => {
+    let land: (issues: Issue[]) => void = () => {};
+    api.saveDraft.mockReturnValueOnce(
+      new Promise((resolve) => {
+        land = resolve;
+      }),
+    );
+    store().updateAgent({ persona: 'Warm and brief.' });
+    sync.stop();
+
+    let reopened = false;
+    void pendingSave('scheduler').then(() => {
+      reopened = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reopened).toBe(false);
+
+    land([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reopened).toBe(true);
   });
 
   it('flushes before saving a version', async () => {

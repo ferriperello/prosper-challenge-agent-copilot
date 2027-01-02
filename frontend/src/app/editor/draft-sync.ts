@@ -21,6 +21,14 @@ export const useSaveStatus = create<{ status: SaveStatus }>(() => ({ status: 'sa
 
 type Snapshot = { graph: Graph; layout: Layout };
 
+// The save a closed editor left running, per agent.
+const leaving = new Map<string, Promise<void>>();
+
+// Resolves once the save a closed editor left for this agent has landed, so a reopened
+// editor never loads the draft from before it.
+export const pendingSave = (agentId: string): Promise<void> =>
+  leaving.get(agentId) ?? Promise.resolve();
+
 // Keeps the backend's draft in step with the editor store:
 // - autosave: every 30 s while the graph or layout changed, sending only what changed;
 // - flush: sends the pending draft at once, before Save, a test call or a Copilot request;
@@ -68,7 +76,13 @@ export class DraftSync {
     // The next editor may load another agent before this save runs, so it takes the
     // store's contents now.
     const last = current();
-    this.queue = this.queue.then(() => this.send(last));
+    const done = this.queue.then(() => this.send(last));
+    this.queue = done;
+    leaving.set(this.agentId, done);
+    // `send` never rejects, so this always runs once the save has landed or failed.
+    void done.then(() => {
+      if (leaving.get(this.agentId) === done) leaving.delete(this.agentId);
+    });
   }
 
   // Sends the pending draft, if any, and resolves once the backend has answered.

@@ -11,6 +11,7 @@ import {
   draftApi,
   IssuesList,
   IssuesSummary,
+  pendingSave,
   SaveBar,
   SidePanel,
   Strip,
@@ -32,8 +33,12 @@ import { useEffect, useMemo, useState } from 'react';
 export const Route = createFileRoute('/agents/$agentId')({
   component: EditorPage,
   // Always fetched, never served from the cache: the draft changes while the editor is open.
-  loader: ({ context, params }) =>
-    context.queryClient.fetchQuery(getAgentOptions({ path: { agent_id: params.agentId } })),
+  // It waits for the save this agent's last editor left running, or it could load the
+  // draft from before it, and autosave would then send the older graph back.
+  loader: async ({ context, params }) => {
+    await pendingSave(params.agentId);
+    return context.queryClient.fetchQuery(getAgentOptions({ path: { agent_id: params.agentId } }));
+  },
   errorComponent: () => <Typography sx={{ p: 4 }}>This agent couldn't be loaded.</Typography>,
 });
 

@@ -222,6 +222,29 @@ describe('copilot dock', () => {
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled();
   });
 
+  it('locks the agent’s fields while the message is on its way', async () => {
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // The first handler that matches answers, so this one goes before the mock's.
+    server.use(
+      http.post(`${api}/agents/scheduler/copilot/messages`, async () => {
+        await answered;
+        return HttpResponse.json(running(talkedTo));
+      }),
+      ...copilotHandlers(talkedTo),
+    );
+    renderApp('/agents/scheduler');
+
+    const persona = await screen.findByLabelText('Persona');
+    expect(persona).toBeEnabled();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'Hi{Enter}');
+
+    await waitFor(() => expect(persona).toBeDisabled());
+    answer();
+  });
+
   it('catches up on a round already running when it opens', async () => {
     server.use(...copilotHandlers(running({ ...emptyConversation, turns: [question] })));
     renderApp('/agents/scheduler');

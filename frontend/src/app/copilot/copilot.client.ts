@@ -15,6 +15,9 @@ const path = (agentId: string) => ({ path: { agent_id: agentId } });
 
 export const conversationKey = (agentId: string) => getConversationQueryKey(path(agentId));
 
+// Marks a message on its way, so the editor can lock before the round is stored as running.
+export const sendKey = (agentId: string) => ['copilot-send', agentId];
+
 export const useConversationQuery = (agentId: string) =>
   useQuery(getConversationOptions(path(agentId)));
 
@@ -24,6 +27,7 @@ export const useConversationQuery = (agentId: string) =>
 export const useSendMessageMutation = (agentId: string, sync: DraftSync) => {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: sendKey(agentId),
     mutationFn: async (text: string) => {
       await sync.flush();
       const { data } = await sendMessage({ ...path(agentId), body: { text }, throwOnError: true });
