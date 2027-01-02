@@ -116,7 +116,7 @@ Validating in the browser instead was rejected for two reasons:
 | Agent ids are slugs of the name (`scheduler`, `scheduler-2`) | Readable folders and URLs | UUIDs: they never collide, and never mislead after a rename |
 | Storage is JSON files on disk | No dependency, no schema code, readable in the repo | A database, with transactions and queries over calls |
 | The editor API and the voice bots share one process | The Pipecat runner already serves both | Separate services, so API load never competes with real-time audio |
-| No authentication, rate limits or graph size limit | One local user | All three, on every route |
+| No authentication, rate limits or graph size limit; the API accepts requests from any origin, Pipecat's runner default | One local user | All three, on every route, with requests accepted only from the editor's own origin |
 | One editor at a time, no conflict handling between tabs | One local user | Version checks on save, or live collaborative editing |
 | The calendar is in memory, shared by all calls, and reset on restart | Bookings stay visible across calls with no real system | The clinic's scheduling system, behind the same tools |
 | Only two tools, from a fixed catalog (Phase 2 adds two more) | Scheduling is the main use case, and the scope stays small | A catalog of integrations built by engineers |

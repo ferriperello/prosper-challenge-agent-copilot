@@ -74,7 +74,7 @@ A check naming a node the agent doesn't have fails, saying so, so a renamed node
 
 ## How a scenario runs
 
-`ScenarioRunner.run(scenario, choice)` in `backend/scenarios/runner.py` places `RUNS_PER_SCENARIO` (3) text calls at once and scores each.
+`ScenarioRunner.run(scenario, choice)` in `backend/scenarios/runner.py` places `RUNS_PER_SCENARIO` (3) text calls at once and scores each. One runner serves the whole process, and it lets at most `MAX_CALLS_AT_ONCE` (9) calls run at a time across every run, from the Scenarios tab and the Copilot alike; the rest wait. That keeps a smaller OpenAI key under its rate limits, and it keeps scenario calls from crowding live voice calls on the event loop.
 
 1. **The caller** (`LLMCaller`, `backend/scenarios/caller.py`) is a chat model playing the persona. The conversation is turned around: the bot's turns go in as `user` messages and the caller answers as `assistant`, which is how a chat model plays a role. It ends the call by finishing a line with `[HANG UP]`: that line still reaches the agent, and the next `reply` returns `None`.
 2. **Checks** run on the record (`backend/scenarios/checks.py`).

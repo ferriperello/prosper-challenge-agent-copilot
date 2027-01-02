@@ -26,6 +26,11 @@ RUNS_PER_SCENARIO = 3
 # The most caller turns a scenario call takes. A booking takes 5 or 6.
 MAX_TURNS = 15
 
+# The most scenario calls that run at once, across every run: 3 scenarios' worth. More
+# would risk OpenAI's rate limits on a smaller key, and each call shares the event
+# loop with live voice calls.
+MAX_CALLS_AT_ONCE = 9
+
 # Builds a fresh tool catalog for one run, on a calendar set up as the scenario says.
 ToolFactory = Callable[[CalendarSetup], Mapping[str, Tool]]
 
@@ -38,6 +43,8 @@ class ScenarioRunner:
         self._client = client
         self._caller_model = caller_model
         self._judge_model = judge_model
+        # A semaphore lets at most N tasks inside `async with` at once; the rest wait.
+        self._slots = asyncio.Semaphore(MAX_CALLS_AT_ONCE)
 
     async def run(
         self,
@@ -45,13 +52,15 @@ class ScenarioRunner:
         choice: AgentChoice,
         on_run_done: Optional[Callable[[], Awaitable[None]]] = None,
     ) -> ScenarioResult:
-        """Runs the scenario `RUNS_PER_SCENARIO` times at once against the chosen graph.
+        """Runs the scenario `RUNS_PER_SCENARIO` times at once against the chosen graph,
+        within the runner's limit of calls at once.
 
         `on_run_done` is awaited as each run finishes, for progress.
         """
 
         async def one_run() -> RunResult:
-            result = await self._run_once(scenario, choice)
+            async with self._slots:
+                result = await self._run_once(scenario, choice)
             if on_run_done:
                 await on_run_done()
             return result

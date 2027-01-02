@@ -21,6 +21,7 @@ from scenarios import CalendarSetup, Expectation, Persona, Scenario, ScenarioRun
 from scenarios.caller import LLMCaller
 from scenarios.checks import check
 from scenarios.judge import _JudgeAnswer, _RuleVerdict, judge
+from scenarios.runner import MAX_CALLS_AT_ONCE
 from storage.files import read_json
 from tools.scheduling import SlotCalendar, scheduling_tools
 
@@ -253,6 +254,30 @@ def test_every_run_gets_fresh_tools_set_up_as_the_scenario_says(monkeypatch):
     asyncio.run(runner.run(scenario(Expectation(check="ends_in", node="confirm"), calendar=full_week), CHOICE))
     assert make_tools.call_count == 3
     assert all(c.args == (full_week,) for c in make_tools.call_args_list)
+
+
+def test_no_more_calls_run_at_once_than_the_limit(monkeypatch):
+    running, most = 0, 0
+
+    async def a_call(*args, **kwargs):
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        # `sleep(0)` hands control to the other calls, so they all try to run at once.
+        await asyncio.sleep(0)
+        running -= 1
+        return CONFIRMED
+
+    monkeypatch.setattr("scenarios.runner.run_text_call", a_call)
+    runner = ScenarioRunner(MagicMock(return_value={}), judge_client(), "caller-model", "judge-model")
+    one = scenario(Expectation(check="ends_in", node="confirm"))
+
+    async def five_scenarios():
+        return await asyncio.gather(*(runner.run(one, CHOICE) for _ in range(5)))
+
+    results = asyncio.run(five_scenarios())
+    assert most == MAX_CALLS_AT_ONCE
+    assert all(r.passed for r in results)
 
 
 def test_a_call_that_could_not_run_is_an_error_not_a_fail(monkeypatch):
