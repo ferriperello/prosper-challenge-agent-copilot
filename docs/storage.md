@@ -1,6 +1,6 @@
 # Storage
 
-Agents, call records, scenarios and flagged issues are JSON files under `backend/data/`. Four classes in `backend/storage/` own them: `AgentStore` for agents, `CallLog` for call records, `ScenarioStore` for scenarios and their runs, and `FeedbackStore` for flagged issues. Each consumer gets only the one it needs.
+Agents, call records, scenarios, flagged issues and Copilot conversations are JSON files under `backend/data/`. Five classes in `backend/storage/` own them: `AgentStore` for agents, `CallLog` for call records, `ScenarioStore` for scenarios and their runs, `FeedbackStore` for flagged issues, and `ConversationStore` for Copilot conversations. Each consumer gets only the one it needs.
 
 ## Layout
 

@@ -6,12 +6,12 @@ A tool is a function the LLM can call that does work and returns a result, witho
 
 - **`Tool`** (`backend/agent_builder/tool.py`): a name, a description, JSON-schema `properties` and `required`, and `run(args) -> dict`. It knows nothing of Pipecat.
 - **The catalog** is a dict from name to `Tool`. `scheduling_tools(calendar)` in `backend/tools/scheduling.py` builds the scheduling tools.
-- **`bot.py` builds the catalog once, at import**, and, for each call, passes the recorder's wrapped copies to `AgentBuilder.from_dict(graph, tools, on_node)` ([voice-runtime.md](voice-runtime.md), "The call record"). The validator receives only the names: `validate(data, tools.keys())`. Nothing reads a global catalog, so tests pass their own.
+- **`bot.py` builds the catalog once, at import**, and passes it to `CallCore`, which, for each call, gives the recorder's wrapped copies to `AgentBuilder.from_dict(graph, tools, on_node)` ([voice-runtime.md](voice-runtime.md), "The call record"). The validator receives only the names: the API routes call `validate(data, tools.keys())`. Nothing reads a global catalog, so tests pass their own.
 - **The builder** turns each tool a node lists into a Pipecat Flows function. Its handler runs the tool and returns `(result, None)`. `None` as the next node keeps the call where it is.
 
 ## Scheduling tools
 
-They work on a `SlotCalendar`, which keeps the slots and the bookings together. Only `SlotCalendar.book` changes them, and it refuses a slot that's taken or doesn't exist.
+They work on a `SlotCalendar`, which keeps the slots and the bookings together. Only `SlotCalendar.book` and `SlotCalendar.cancel` change them: `book` refuses a slot that's taken or doesn't exist, and `cancel` a slot not booked under that name.
 
 **The demo calendar** (`SlotCalendar.week_from(date.today() + timedelta(days=1))` in `bot.py`):
 - the five weekdays starting the day after the server starts (from a Saturday or Sunday, the next Monday), so no call is offered a time earlier today that has passed. A server left running for days still offers the week it started with;

@@ -19,7 +19,7 @@ You send a message; the Copilot answers it in a **round**, which runs as a backg
 
 ## Its tools
 
-`CopilotTools` (`copilot/tools.py`) is the registry for one round: it holds every tool's JSON schema and handler, and runs a call by name. The tools themselves live in `copilot/tool_groups.py`, in four groups: `ReadTools`, `EditTools`, `ScenarioTools` and `ProposeTools`. Each group takes only the narrow interfaces it uses (`Drafts`, `Calls`, `FlaggedIssues`, `Scenarios`, Protocols defined there) and adds its tools with `register`. A developer adds a one-off tool in `CopilotTools.__init__` with `self._register(...)`; a set of tools gets its own group.
+`CopilotTools` (`copilot/tools.py`) is the registry for one round: it holds every tool's JSON schema and handler, and runs a call by name. The tools themselves live in `copilot/tool_groups.py`, in four groups: `ReadTools`, `EditTools`, `ScenarioTools` and `ProposeTools`. Each group takes only what it uses: the narrow Protocols defined there (`Drafts`, `Calls`, `FlaggedIssues`, `Scenarios`), plus `ScenarioRuns` and the tool catalog where needed, and adds its tools with `register`. A developer adds a one-off tool in `CopilotTools.__init__` with `self._register(...)`; a set of tools gets its own group.
 
 | Tool | Does |
 |---|---|
@@ -35,7 +35,7 @@ You send a message; the Copilot answers it in a **round**, which runs as a backg
 | `run_scenarios` | Runs scenarios (all, or `ids`) on the proposal's graph or the draft's (`on`), each 3 times; refused while the graph has errors. Results on the proposal are kept in it. Each result is short: the score, each failure once, and one failed transcript. |
 | `propose` | Marks the proposal ready with a `summary` and the flagged issues it `addresses`; refused while the graph has errors. |
 
-Schemas are generated from the pydantic models, with every `$ref` inlined. Strict mode is off, since the graph models allow extra keys.
+The edit tools' and `write_scenario`'s schemas are generated from the pydantic models, with every `$ref` inlined; the others are written by hand with `_object`. Strict mode is off, since the graph models allow extra keys.
 
 The prompt's rules that shape what the user reviews:
 - **Scope.** It helps with this agent and with building agents in the product, the clinic's own wording and policies included. Anything else (maths, general code, general knowledge) it declines in one line, with no tool calls, and offers what it can do.

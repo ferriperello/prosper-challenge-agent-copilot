@@ -53,14 +53,14 @@ You should see, as it works:
 
 The canvas locks and shows the proposal: `offer_times` is amber, marked Changed.
 - The **Changes** tab lists "`offer_times`: task messages changed", and each scenario's score on the proposal. Click a score to open its run in the right column: each call's transcript, checks and verdicts.
-- Click the `offer_times` row: the side panel shows the prompt as a word diff, the new sentence underlined.
+- Click the `offer_times` row: the side panel shows the prompt as a word diff, the new sentence highlighted in green.
 - The chat sums up: the evidence (6 of 12 calls ended in `offer_times`), the change, the scores, and the flagged issue it addresses.
 
 Click **Accept**.
 
 ### 4. A voice test call
 
-Click **Test call**, keep **Draft**, connect, and book an appointment by voice. For what the browser needs, see [What you need](../../solution.md#what-you-need) in `solution.md`; with no microphone, type the caller's turns. After the booking, the call moves on: `confirm` lights up, the agent reads the booking back and says goodbye.
+Click **Test call**, keep **Draft**, click **Start call**, and book an appointment by voice. For what the browser needs, see [What you need](../../solution.md#what-you-need) in `solution.md`; with no microphone, type the caller's turns. After the booking, the call moves on: `confirm` lights up, the agent reads the booking back and says goodbye.
 
 ### 5. A flagged issue only a transcript shows
 
@@ -74,7 +74,7 @@ Review: two green cards, placed beside `greeting`, and their edges. Click **Acce
 
 ### 6. A reschedule by voice
 
-Click **Test call**, keep **Draft**, and connect. Say you want to move the appointment you booked in step 4, giving the same full name: the test calls share one calendar, so that booking is still there. The call takes the new reschedule path: it finds your booking, books the new time, then cancels the old one, and the cards light up as it goes. The transcript shows `find_booking`, `book_slot` returning `booked` and `cancel_booking` returning `cancelled`.
+Click **Test call**, keep **Draft**, and click **Start call**. Say you want to move the appointment you booked in step 4, giving the same full name: the test calls share one calendar, so that booking is still there. The call takes the new reschedule path: it finds your booking, books the new time, then cancels the old one, and the cards light up as it goes. The transcript shows `find_booking`, `book_slot` returning `booked` and `cancel_booking` returning `cancelled`.
 
 ### 7. A rename
 
@@ -119,7 +119,7 @@ Keep the tool in for Demo 3: the new agent arrives arranged with it.
 
 ### 12. A new agent from guidelines
 
-Go back to the agents list and click **New agent**. Name it "Calder Street Physio", and paste the whole of `docs/samples/physio-clinic-guidelines.md` into **Guidelines (optional)**. Create it.
+Go back to the agents list and click **New agent**. Name it "Calder Street Physio", and paste the whole of `docs/samples/physio-clinic-guidelines.md` into **Guidelines (optional)**. Click **Create and build**.
 
 You should see: the editor opens with the Copilot running. It reads the tool catalog, replaces the starter greeting node with the whole agent in one `write_graph`, writes one scenario per guideline a call can show, runs them, and fixes what fails. Then, unasked, it arranges the cards with `arrange_nodes`, the tool pasted in Demo 2: `greeting` on the left, one row per path to its right. Then it proposes. The canvas draws the new agent in those rows, its new cards green, and Changes ends with the layout row. The summary lists what it didn't build: checking insurance coverage, which no tool does, with a **For the developers** note asking for a `check_insurance_coverage` tool.
 

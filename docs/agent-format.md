@@ -53,7 +53,8 @@ It runs in three stages:
 
 **Errors** (an agent with any of these can't be built):
 - a missing `name`, `initial_node` or `nodes` list; a node without `name`; an edge without `function`, `description` or `target`;
-- `edges` that isn't a list, `properties` that isn't an object, `required` that isn't a list, `tools` that isn't a list of names;
+- a node or an edge that isn't an object; `edges` or `task_messages` that isn't a list, `properties` that isn't an object, `required` that isn't a list, `tools` that isn't a list of names;
+- a task message without a valid `role` or a text `content`; an edge field whose schema isn't a JSON schema object;
 - no nodes at all;
 - `initial_node` naming no node;
 - two nodes with the same name;

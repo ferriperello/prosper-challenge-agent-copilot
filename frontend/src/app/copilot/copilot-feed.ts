@@ -10,7 +10,7 @@ export const emptyRound = (): LiveRound => ({
   error: null,
 });
 
-// The round after one more event. Pure, so the dock keeps the round with `useReducer`.
+// The round after one more event. Pure, so `useLiveRound` builds the round with it.
 // An event already applied (a replay after a reconnect) changes nothing.
 export function applyEvent(round: LiveRound, event: CopilotEvent): LiveRound {
   if (event.id <= round.lastId) return round;

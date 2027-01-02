@@ -36,12 +36,13 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/copilot/` | The Agent Copilot: rounds on the Responses API (`loop.py`), the tool registry (`tools.py`) and the tools in groups (`tool_groups.py`), conversations (`conversation.py`, `service.py`), the proposal, which owns its edits, renames and results (`proposal.py`), the live feed (`events.py`), the system prompt (`prompt.md`), edits by name (`edits.py`) and the diff with renames (`diff.py`). |
 | `backend/calls/` | Production data beyond the raw records: the funnel, the flagged issue model, and redaction for what the Copilot reads. |
 | `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`: agents and tools in `routes.py`, scenarios and runs in `scenario_routes.py`, calls, funnel and flagged issues in `call_routes.py`, the Copilot in `copilot_routes.py`. |
-| `backend/storage/` | `AgentStore` (drafts, versions, layout), `CallLog` (call records), `ScenarioStore` (scenarios and runs) and `FeedbackStore` (flagged issues), as JSON files, and `seed_if_empty`. |
-| `backend/data/` | The live store: agents, their calls, scenarios, runs and flagged issues. Ignored by git; filled from `backend/seed/` at startup when it holds no agents. Tests never read it. |
+| `backend/storage/` | `AgentStore` (drafts, versions, layout), `CallLog` (call records), `ScenarioStore` (scenarios and runs), `FeedbackStore` (flagged issues) and `ConversationStore` (Copilot conversations), as JSON files, and `seed_if_empty`. |
+| `backend/data/` | The live store: agents, their calls, scenarios, runs, flagged issues and Copilot conversations. Ignored by git; filled from `backend/seed/` at startup when it holds no agents. Tests never read it. |
 | `backend/seed/` | The committed seed, in the data folder's layout: the `scheduler` agent (named "Demo1 Scheduler"), its scenarios, generated calls and flagged issues; and `arrange`, a small agent whose `layout.json` scatters its cards on purpose, for the demo. |
 | `backend/scripts/` | Scripts run by hand: `generate_calls.py` makes the seeded calls from `personas.json`. |
 | `frontend/src/routes/` | File-based TanStack Router routes. `src/routeTree.gen.ts` is generated from them by the Vite plugin. |
-| `frontend/src/app/<feature>/` | One folder per feature: query hooks (`<feature>.client.ts`), components, MSW handlers (`<feature>.mock.ts`), tests. |
+| `frontend/src/app/<feature>/` | One folder per feature: query hooks (`<feature>.client.ts`, where the feature has any), components, MSW handlers (`<feature>.mock.ts`), tests. |
+| `frontend/src/app/agents/` | The agents list, the New agent dialog (with optional guidelines for the Copilot to build from), and the agent queries. |
 | `frontend/src/app/editor/` | The editor: the Zustand store (the working copy of an agent), the React Flow canvas, the side panel, the calls overlay, and the sync that autosaves, validates and saves versions. |
 | `frontend/src/app/call/` | The test call panel: the Pipecat client, starting a call, the live transcript, and the active node. |
 | `frontend/src/app/scenarios/` | The Scenarios tab under the canvas (list, run, delete) and a scenario's result in the right column. |
@@ -49,6 +50,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `frontend/src/app/proposal/` | Reviewing a Copilot proposal: the review graph the canvas draws, the Changes tab, before and after in the side panel, and Accept and Discard. |
 | `frontend/src/app/calls/` | Production call data for the editor: the funnel query the calls overlay draws. |
 | `frontend/src/client/` | Generated API client. Never edit it; run `make client`. |
+| `frontend/src/tests/` | Test setup: `setup.ts` (the MSW server and jsdom stubs) and `render-app.tsx` (renders a route with the app's router and query client). |
 | `frontend/src/shared-theme/` | The MUI theme. |
 | `backend/tests/` | pytest tests. Run `uv run pytest` in `backend/`. |
 | `backend/example_flow.json` | An example agent: a clinic scheduler. |
