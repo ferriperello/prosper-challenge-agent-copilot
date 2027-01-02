@@ -16,7 +16,7 @@ Then:
 
 [docs/demo/demo-script.md](docs/demo/demo-script.md) is the full walk-through, with the exact messages to type.
 
-**How reliable step 3 is.** Measured on 2027-01-02 with the default models (the Copilot on `gpt-5.5`): the message above, sent 5 times, each to a fresh copy of the seed. All 5 rounds reproduced the problem with a new scenario that failed on the draft, fixed it, and proposed it with scenario scores. 4 of the 5 made the one-sentence fix to `offer_times`, in 67 to 131 seconds, with every scenario passing but the cancel one, which fails on purpose. The fifth took 5 minutes and did more than asked: it also fixed the reschedule and cancel flaws, in 5 nodes, with every scenario passing.
+**How reliable step 3 is.** Measured on 2027-01-02 with the default models (the Copilot on `gpt-5.5`): the message above, sent 5 times, each to a fresh copy of the seed. All 5 rounds reproduced the problem with a new scenario that failed on the draft, fixed it, and proposed it with scenario scores. 4 of the 5 made the one-sentence fix to `offer_times`, in 67 to 131 seconds, with every scenario passing but the cancel one, which fails on purpose. The fifth took 5 minutes and did more than asked: it also fixed the reschedule and cancel flaws, changing `offer_times` and adding 4 nodes, with every scenario passing.
 
 ### What you need
 
@@ -77,14 +77,14 @@ browser (React editor)                      backend (one Python process)
 | Canvas framework | React, TypeScript and Vite, with React Flow | The shortest path to a node editor, and Pipecat's own React SDK provides the call hooks. |
 | Test call | Our own call panel on `@pipecat-ai/client-react` and the SmallWebRTC transport | The prebuilt client can't choose which agent to call. Our own panel can, and it can light up the active node as you talk. |
 | What a call runs | The call names a stored agent and a target, draft or latest version. The bot loads that graph from storage. | Phase 2 needs stored, versioned agents anyway. Autosave removes "save before you test", and versions stay deliberate releases. |
-| Storage | JSON files behind two small classes, one for agents and one for call records. Every write is atomic: write a temp file, then rename. | No dependency and no schema code at demo scale. Agents and calls stay readable in the repo. |
+| Storage | JSON files behind two small classes, one for agents and one for call records (Phase 2 adds scenarios, flagged issues and Copilot conversations). Every write is atomic: write a temp file, then rename. | No dependency and no schema code at demo scale. Agents and calls stay readable in the repo. |
 | Seed data | A committed, read-only seed folder. The live data folder is ignored by git and filled from the seed when empty. Tests build their own data. | The app never writes into tracked files, and tests don't break when someone edits an agent in the UI. |
 | Node positions | Auto-layout (dagre) for nodes with no position. Dragged positions are stored in a layout file, outside the versioned graph. | Moving a card isn't a change to the agent, so it never creates a version difference. Nodes added without a position, for example by the Copilot, are placed automatically. |
 | Validation | One validator in Python. It returns every issue, with its severity and the node or transition at fault. Errors block Save and calls; warnings block nothing. | One rule set serves the editor, Save, the bot and the Phase 2 Copilot, and it can't drift from the runtime. A list of located issues is to the Copilot what compiler errors are to a coding agent. |
 | When issues show | The issues strip is always current. The canvas stays clean while you edit, and marks appear only when Save or a call is refused. A mark clears as soon as its issue is gone. | You can be mid-edit without a canvas full of red. When it matters, the fault is pointed at. |
 | Editor state | A Zustand store holds the graph in the backend's agent format. React Flow's nodes and edges are derived from it. TanStack Query holds server data. | The agent format is what the validator, the bot and the Copilot use, so it is the editor's truth too. A Copilot edit becomes a single replace of the graph. |
 | UI stack | MUI, file-based TanStack Router, TanStack Query, and an API client generated from FastAPI's OpenAPI description | A familiar stack is the fastest path. The generated client removes a class of bugs where the UI and the Python routes disagree. |
-| Tools | A small catalog of tools that run without leaving the node: `check_availability` and `book_slot`, over an in-memory calendar; Phase 2 adds `find_booking` and `cancel_booking`, for cancelling and rescheduling. A node lists the tools it may use by name. | Scheduling is the main use case, so Phase 2 will use both. Tools are built by engineers and chosen per node, so neither the user nor the Copilot can invent one that doesn't exist. |
+| Tools | A small catalog of tools that run without leaving the node: `check_availability` and `book_slot`, over an in-memory calendar; Phase 2 adds `find_booking` and `cancel_booking`, for cancelling and rescheduling. A node lists the tools it may use by name. | Scheduling is the main use case, so the demo uses all four. Tools are built by engineers and chosen per node, so neither the user nor the Copilot can invent one that doesn't exist. |
 | Docker | Not used for development. Production is described below. | WebRTC media over UDP inside containers on macOS would put the live demo at risk. |
 
 ### Live node tracking
@@ -113,7 +113,7 @@ Validating in the browser instead was rejected for two reasons:
 
 | Demo choice | Why, for the demo | Production answer |
 |---|---|---|
-| Agent ids are slugs of the name (`scheduler`, `prosper-scheduler-2`) | Readable folders and URLs | UUIDs: they never collide, and never mislead after a rename |
+| Agent ids are slugs of the name (`scheduler`, `scheduler-2`) | Readable folders and URLs | UUIDs: they never collide, and never mislead after a rename |
 | Storage is JSON files on disk | No dependency, no schema code, readable in the repo | A database, with transactions and queries over calls |
 | The editor API and the voice bots share one process | The Pipecat runner already serves both | Separate services, so API load never competes with real-time audio |
 | No authentication, rate limits or graph size limit | One local user | All three, on every route |

@@ -57,7 +57,7 @@ uv run --directory backend python bot.py   # run the agent
 | `backend/calls/` | Production data for the Copilot: the funnel, flagged issues, and redaction. See `docs/calls.md`. |
 | `backend/copilot/` | The Agent Copilot: its loop, tools, prompt, proposals and live feed. See `docs/copilot.md`. |
 | `frontend/` | The editor: React, MUI, TanStack Router and Query, and an API client generated from the backend's OpenAPI description. |
-| `backend/data/` | Stored agents (draft, saved versions, canvas layout) and their call records, as JSON files. Ignored by git; filled from `backend/seed/` when it holds no agents. |
+| `backend/data/` | Agents (draft, saved versions, canvas layout), calls, scenarios and their runs, flagged issues and Copilot conversations, as JSON files. Ignored by git; filled from `backend/seed/` when it holds no agents. |
 | `backend/seed/` | The committed seed, in the data folder's layout: the `scheduler` agent ("Demo1 Scheduler") with its scenarios, generated production calls and flagged issues, and `arrange`, with a scattered layout for the demo. |
 | `backend/example_flow.json` | The example agent **as data** — a clinic scheduler: the format the Copilot reads and edits. |
 | `docs/demo/` | The demo script, and the tool a developer pastes into the backend during it. |

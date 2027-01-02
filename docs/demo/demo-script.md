@@ -60,7 +60,7 @@ Click **Accept**.
 
 ### 4. A voice test call
 
-Click **Test call**, keep **Draft**, connect, and book an appointment by voice. This needs a current desktop browser with WebRTC and a microphone; `localhost` counts as a secure origin, so the browser asks for the microphone with no HTTPS. With no microphone, type the caller's turns in the call panel. After the booking, the call moves on: `confirm` lights up, the agent reads the booking back and says goodbye.
+Click **Test call**, keep **Draft**, connect, and book an appointment by voice. For what the browser needs, see [What you need](../../solution.md#what-you-need) in `solution.md`; with no microphone, type the caller's turns. After the booking, the call moves on: `confirm` lights up, the agent reads the booking back and says goodbye.
 
 ### 5. A flagged issue only a transcript shows
 
@@ -129,4 +129,4 @@ While the round in step 12 runs, close the tab, wait a few seconds, and open the
 
 ## After the demo
 
-To run the demo again, or before you commit, take the pasted block out: `git restore backend/copilot/tools.py`, then restart the backend, which only drops the tool on a restart. The repo ships without the tool on purpose, so that step 9 shows the Copilot lacking it; left in, the next run would arrange the cards at once, and a commit could ship it (the backend logs a warning at startup, and `backend/tests/test_demo_paste.py` fails, while `tools.py` holds the block, to catch that). To start from the seed again, stop the backend and delete `backend/data/` too.
+To run the demo again, or before you commit, take the pasted block out: `git restore backend/copilot/tools.py`, then restart the backend, which only drops the tool on a restart. The repo ships without the tool on purpose, so that step 9 shows the Copilot lacking it; left in, the next run would arrange the cards at once, and a commit could ship it. To catch that, the backend logs a warning at startup, and `backend/tests/test_demo_paste.py` fails, while `tools.py` holds the block. To start from the seed again, stop the backend and delete `backend/data/` too.
