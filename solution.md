@@ -16,6 +16,8 @@ Then:
 
 [docs/demo/demo-script.md](docs/demo/demo-script.md) is the full walk-through, with the exact messages to type.
 
+**How reliable step 3 is.** Measured on 2027-01-02 with the default models (the Copilot on `gpt-5.5`): the message above, sent 5 times, each to a fresh copy of the seed. All 5 rounds reproduced the problem with a new scenario that failed on the draft, fixed it, and proposed it with scenario scores. 4 of the 5 made the one-sentence fix to `offer_times`, in 67 to 131 seconds, with every scenario passing but the cancel one, which fails on purpose. The fifth took 5 minutes and did more than asked: it also fixed the reschedule and cancel flaws, in 5 nodes, with every scenario passing.
+
 ### What you need
 
 - **Python 3.11+** with uv, and **Node.js 20.19+ or 22.12+** with npm.
