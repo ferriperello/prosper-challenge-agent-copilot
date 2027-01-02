@@ -239,6 +239,25 @@ The next steps, roughly in order:
 8. **Stronger redaction**, as in the trade-offs above, before real patient calls reach any model.
 9. **Editing during a round**, with the proposal rebased on your changes, and a conversation history per user, with authentication.
 
+### Monitoring
+
+Today the backend can be followed only in part:
+- **Logs** (loguru, to the console): a call starting, connecting and being recorded, each edge taken and each tool call with its arguments and result, a Copilot tool that fails, and a Scenarios tab run that fails.
+- **Stored records** work as an audit trail: each call's transcript, nodes and tool calls, every scenario run, and every Copilot conversation with each step it took.
+- **Pipecat's metrics are on** (time to first byte, token and character usage), but nothing collects them.
+
+What's missing, for a monitoring system to build on:
+1. **Structured logs**, as JSON, with the agent, version, call id, conversation and round on every line, so one call or one round can be followed end to end. Tool arguments get redacted in logs as they are for the Copilot; today they hold caller names. A failed Copilot round is logged, not only stored.
+2. **Metrics**, exported with OpenTelemetry or Prometheus:
+   - calls: how many, how long, how they ended, where they stop;
+   - voice latency: speech-to-text, the LLM's time to first token, text-to-speech;
+   - tools: calls and results per status, errors;
+   - the Copilot: rounds, steps and time per round, tokens and cost, proposals accepted and discarded, tool failures;
+   - scenarios: runs, pass rate, runs that error, OpenAI rate limits hit;
+   - the API: requests, latency and errors per route.
+3. **Traces:** one per call and one per Copilot round, with a span for each LLM call, tool call and scenario call, so a slow or failed step shows where the time went.
+4. **Dashboards and alerts** on what would hurt first: failed or dropped calls, voice latency, daily OpenAI spend, rounds that fail, and scenario runs that error.
+
 ### Out of scope
 
 Each item is a deliberate cut:
