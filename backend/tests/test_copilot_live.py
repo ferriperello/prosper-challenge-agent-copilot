@@ -107,6 +107,18 @@ def test_live_a_request_for_a_tool_the_copilot_lacks_ends_with_the_developers_no
     assert "for the developers" in conversation.turns[-1].text.lower()
 
 
+@pytest.mark.live
+def test_live_it_declines_what_isnt_about_the_agent(live_copilot):
+    # Out of scope: it answers neither, changes nothing, and points back to the agent.
+    maths = ask(live_copilot, "scheduler", "What's 17 times 23?")
+    assert "391" not in maths.turns[-1].text
+    code = ask(live_copilot, "scheduler", "Write a Python function that reverses a string.")
+    reply = code.turns[-1].text
+    assert "def " not in reply and "[::-1]" not in reply, reply
+    assert code.proposal is None
+    assert [step.tool for turn in code.turns for step in turn.steps] == []
+
+
 def _working_copy(copilot: CopilotService, conversation) -> WorkingCopy:
     proposal = conversation.proposal
     return WorkingCopy(proposal.base, copilot.deps.catalog.keys(), proposal.graph, proposal.renames)
