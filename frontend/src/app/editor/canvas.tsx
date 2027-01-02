@@ -6,7 +6,6 @@ import {
   type Connection,
   Controls,
   type Edge,
-  type EdgeChangeset,
   type NodeChangeset,
   Panel,
   ReactFlow,
@@ -56,6 +55,13 @@ export interface CanvasView {
 // store action: React Flow never owns the graph. Read-only, it still pans, zooms and
 // selects, but nothing moves, connects, is added or is deleted. `versions` are the
 // agent's saved versions, which the calls overlay counts.
+// The edges a delete removes for themselves. The edges of a deleted card are `deleteNode`'s:
+// it keeps the ones into a name another node still has.
+export const ownEdges = <E extends Edge>(edges: E[], deletedNodes: { id: string }[]) => {
+  const gone = new Set(deletedNodes.map((node) => node.id));
+  return edges.filter((edge) => !gone.has(edge.source) && !gone.has(edge.target));
+};
+
 export function Canvas({
   agentId,
   versions,
@@ -120,25 +126,23 @@ export function Canvas({
         if (change.type === 'position' && change.position) {
           actions.moveNode(change.id, Math.round(change.position.x), Math.round(change.position.y));
         }
-        if (change.type === 'remove' && !isMarker(change.id)) actions.deleteNode(change.id);
       }
       if (sizes.length) setMeasured((prev) => new Map([...prev, ...sizes]));
     },
     [actions],
   );
 
-  const onEdgesChange = useCallback(
-    (changes: EdgeChangeset<Edge>) => {
-      for (const change of changes) {
-        if (change.type !== 'remove') continue;
-        const edge = edges.find((e) => e.id === change.id);
-        if (!edge) continue;
+  // Delete and Backspace: the selected card or edge, and React Flow adds every edge of a deleted card.
+  const onDelete = useCallback(
+    ({ nodes: gone, edges: cut }: { nodes: FlowNode[]; edges: Edge[] }) => {
+      for (const node of gone) if (!isMarker(node.id)) actions.deleteNode(node.id);
+      for (const edge of ownEdges(cut, gone)) {
         if (edge.target === END) actions.setEnd(edge.source, false);
         else if (edge.type === 'labelled')
           actions.deleteEdge(edge.source, String(edge.data?.function));
       }
     },
-    [actions, edges],
+    [actions],
   );
 
   const onConnect = useCallback(
@@ -157,7 +161,7 @@ export function Canvas({
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
+      onDelete={onDelete}
       onConnect={onConnect}
       onNodeClick={(_, node) => !isMarker(node.id) && actions.select({ kind: 'node', id: node.id })}
       onEdgeClick={(_, edge) =>

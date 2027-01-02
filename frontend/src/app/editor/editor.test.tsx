@@ -71,6 +71,19 @@ describe('editor', () => {
     expect(edgesOf(collect ?? {})[0].target).toBe('pick_slot');
   });
 
+  it('refuses a name another node has, and says why', async () => {
+    renderApp('/agents/scheduler');
+    fireEvent.click(await screen.findByText('offer_times'));
+
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'confirm{Enter}');
+
+    expect(await screen.findByText('Another node already has this name.')).toBeInTheDocument();
+    expect(name).toHaveValue('offer_times');
+    expect(nodesOf(useEditorStore.getState().graph).map((n) => n.name)).toContain('offer_times');
+  });
+
   it('lists a node’s task messages and tools', async () => {
     renderApp('/agents/scheduler');
     // A plain click: a full mouse sequence starts React Flow's drag, which needs a real window.

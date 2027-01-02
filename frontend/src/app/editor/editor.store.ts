@@ -55,7 +55,8 @@ export interface EditorState {
   updateAgent: (fields: Partial<Pick<Graph, 'name' | 'persona' | 'voice_id' | 'model'>>) => void;
   // Adds a node centred on `center` (flow coordinates), or the nearest free spot.
   addNode: (center: Position) => NodeId;
-  renameNode: (id: NodeId, name: string) => void;
+  // False, changing nothing, when another node already has the name.
+  renameNode: (id: NodeId, name: string) => boolean;
   updateNode: (id: NodeId, fields: Partial<Omit<GraphNode, 'name' | 'edges'>>) => void;
   deleteNode: (id: NodeId) => void;
   setInitialNode: (id: NodeId) => void;
@@ -65,7 +66,8 @@ export interface EditorState {
   // A new edge gets the function `go_to_<target>`, made unique in its node, and an
   // empty description, and becomes the selection.
   connect: (source: NodeId, target: NodeId) => void;
-  updateEdge: (source: NodeId, fn: string, fields: Partial<GraphEdge>) => void;
+  // False, changing nothing, when another edge of the node already has the new function.
+  updateEdge: (source: NodeId, fn: string, fields: Partial<GraphEdge>) => boolean;
   deleteEdge: (source: NodeId, fn: string) => void;
 }
 
@@ -205,9 +207,11 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       const { graph, layout } = get();
       const nodes = nodesOf(graph);
       const index = indexOf(id);
-      if (index === -1) return;
+      if (index === -1) return false;
       const old = nodes[index].name ?? '';
-      if (name === old) return;
+      if (name === old) return true;
+      // Edges and positions find nodes by name, so a shared name would mix two nodes up.
+      if (nameTakenElsewhere(nodes, name, index)) return false;
 
       // References follow the rename only when the old name was this node's alone;
       // with a duplicate, they can't tell which node they meant, so they stay.
@@ -235,6 +239,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         },
         layout: nextLayout,
       });
+      return true;
     },
 
     updateNode: (id, fields) => {
@@ -312,8 +317,12 @@ export const useEditorStore = create<EditorState>()((set, get) => {
 
     updateEdge: (source, fn, fields) => {
       const index = indexOf(source);
-      if (index === -1) return;
+      if (index === -1) return false;
       const node = nodesOf(get().graph)[index];
+      // Edges are found by function, so a shared one would make two edges act as one.
+      const renamed = 'function' in fields ? (fields.function ?? '') : fn;
+      if (renamed !== fn && edgesOf(node).some((edge) => functionOf(edge) === renamed))
+        return false;
       replaceNode(index, {
         ...node,
         edges: edgesOf(node).map((edge) => (functionOf(edge) === fn ? patch(edge, fields) : edge)),
@@ -328,6 +337,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       ) {
         set({ selection: { ...selection, function: fields.function ?? '' } });
       }
+      return true;
     },
 
     deleteEdge: (source, fn) => {

@@ -49,7 +49,11 @@ export function EdgePanel({ source, function: fn }: { source: NodeId; function: 
         label="Function"
         helperText="The tool name the LLM calls to take this edge. Saved on Enter or when you leave the field."
         value={edge.function ?? ''}
-        onCommit={(value) => update({ function: value })}
+        onCommit={(value) =>
+          update({ function: value })
+            ? undefined
+            : 'Another edge of this node already has this function.'
+        }
       />
       <TextField
         required
@@ -86,7 +90,10 @@ export function EdgePanel({ source, function: fn }: { source: NodeId; function: 
               size="small"
               label="Name"
               value={name}
-              onCommit={(to) => update(renameField(edge, name, to))}
+              onCommit={(to) => {
+                update(renameField(edge, name, to));
+                return undefined;
+              }}
             />
             <TextField
               select
@@ -127,6 +134,7 @@ export function EdgePanel({ source, function: fn }: { source: NodeId; function: 
                 .map((v) => v.trim())
                 .filter(Boolean);
               update(updateField(edge, name, { enum: values.length ? values : undefined }));
+              return undefined;
             }}
           />
           <FormControlLabel

@@ -1,5 +1,6 @@
 import { seededFunnel } from 'app/calls/calls.mock';
 import scheduler from '../../../../backend/example_flow.json';
+import { ownEdges } from './canvas';
 import { END, type Graph, type Issue, nodesOf, START } from './editor.types';
 import {
   EDGE_COLOR,
@@ -169,5 +170,16 @@ describe('toFlowEdges', () => {
     expect(edgeWidth(null)).toBe(2);
     expect(edgeWidth({ count: 0, share: 0 })).toBe(2);
     expect(edgeWidth({ count: 12, share: 1 })).toBe(10);
+  });
+});
+
+describe('ownEdges', () => {
+  it('keeps only the edges that a delete removes for themselves, not those of a deleted card', () => {
+    const edges = [
+      { id: 'n1:a', source: 'n1', target: 'n2' },
+      { id: 'n3:b', source: 'n3', target: 'n2' },
+      { id: 'n3:c', source: 'n3', target: 'n4' },
+    ];
+    expect(ownEdges(edges, [{ id: 'n2' }]).map((e) => e.id)).toEqual(['n3:c']);
   });
 });

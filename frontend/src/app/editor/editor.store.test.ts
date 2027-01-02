@@ -122,6 +122,26 @@ describe('renameNode', () => {
   });
 });
 
+describe('names stay unique', () => {
+  it('refuses to rename a node to a name another node has', () => {
+    const before = store().graph;
+    expect(store().renameNode(idOf('offer_times'), 'confirm')).toBe(false);
+    expect(store().graph).toBe(before);
+  });
+
+  it('refuses a function another edge of the node has, empty included', () => {
+    const source = idOf('greeting');
+    store().connect(source, idOf('confirm'));
+    const before = store().graph;
+
+    expect(store().updateEdge(source, 'go_to_confirm', { function: 'choose_intent' })).toBe(false);
+    expect(store().graph).toBe(before);
+
+    expect(store().updateEdge(source, 'choose_intent', { function: '' })).toBe(true);
+    expect(store().updateEdge(source, 'go_to_confirm', { function: undefined })).toBe(false);
+  });
+});
+
 describe('deleteNode', () => {
   it('removes the edges into it, its position and its selection', () => {
     const id = idOf('confirm');

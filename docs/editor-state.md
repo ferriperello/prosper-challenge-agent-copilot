@@ -35,11 +35,12 @@ How the editor in `frontend/src/app/editor/` holds the agent you're editing, and
 
 Components never change the graph directly: every edit is a store action, and each action keeps the graph consistent.
 
-- **`renameNode`** also renames the node in every edge `target`, in `initial_node`, and in the layout. When another node shares the old name, references stay put, because they can't tell which node they meant.
-- **`deleteNode`** also removes the edges into the node, its position and the selection.
+- **`renameNode`** also renames the node in every edge `target`, in `initial_node`, and in the layout. When another node shares the old name, references stay put, because they can't tell which node they meant. It refuses, returning `false`, a name another node already has: edges and positions find nodes by name, so the two would mix up.
+- **`deleteNode`** also removes the edges into the node, its position and the selection, except edges into a name another node still has. On the canvas, Delete and Backspace go through React Flow's `onDelete`, which also lists every edge of a deleted card; `ownEdges` leaves those to `deleteNode`.
+- **`updateEdge`** refuses, returning `false`, a function another edge of the same node already has, empty included: edges are found by function, so two would act as one.
 - **`connect`** names a new edge `go_to_<target>`, unique among the node's edge functions and tools, leaves its description empty, and selects it so the side panel asks for the condition.
 - **Optional fields cleared** to `undefined` are removed from the object, so the stored JSON never gains `"key": null`.
-- **The store never refuses an incomplete graph.** Empty or duplicate names, missing descriptions and dangling targets are allowed. The backend's validator reports them as issues.
+- **The store never refuses an incomplete graph.** Empty names, missing descriptions and dangling targets are allowed, and so are duplicate names in a loaded draft, so it still draws. Only a rename or a function change that would create a duplicate is refused; the field then goes back and says why (`CommitField`). The backend's validator reports them as issues.
 
 ## Node ids are client-only
 

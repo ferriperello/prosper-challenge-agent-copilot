@@ -43,7 +43,9 @@ export function NodePanel({ id }: { id: NodeId }) {
         label="Name"
         helperText="Edges point at a node by this name. Saved on Enter or when you leave the field."
         value={node.name ?? ''}
-        onCommit={(name) => actions.renameNode(id, name)}
+        onCommit={(name) =>
+          actions.renameNode(id, name) ? undefined : 'Another node already has this name.'
+        }
       />
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Button
