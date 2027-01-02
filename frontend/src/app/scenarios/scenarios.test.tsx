@@ -166,4 +166,21 @@ describe('scenarios tab', () => {
     await vi.waitFor(() => expect(screen.queryByText('Books a check-up')).toBeNull());
     expect(screen.getByText('A caller who wants to cancel')).toBeVisible();
   });
+
+  it('says so when a scenario couldn’t be deleted', async () => {
+    server.use(
+      http.delete(`${api}/agents/scheduler/scenarios/:scenarioId`, () =>
+        HttpResponse.json({}, { status: 500 }),
+      ),
+      ...scenariosHandlers(),
+    );
+    await openScenariosTab();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Books a check-up' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    expect(await screen.findByText('"Books a check-up" couldn\'t be deleted.')).toBeVisible();
+  });
 });

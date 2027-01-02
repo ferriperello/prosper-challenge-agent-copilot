@@ -168,9 +168,10 @@ export function ScenariosPanel({ agentId, sync, onOpen }: ScenariosPanelProps) {
             color="error"
             onClick={() => {
               if (deleting) {
-                deleteScenario.mutate({
-                  path: { agent_id: agentId, scenario_id: deleting.id },
-                });
+                deleteScenario.mutate(
+                  { path: { agent_id: agentId, scenario_id: deleting.id } },
+                  { onError: () => setProblem(`"${deleting.name}" couldn't be deleted.`) },
+                );
               }
               setDeleting(null);
             }}

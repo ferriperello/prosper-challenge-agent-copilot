@@ -102,7 +102,7 @@ The strip under the canvas (`Strip`, in `app/editor/strip.tsx`) is tabs over a s
 - **A run tests the draft the backend holds**, so starting one calls `sync.readyForCall()` first, as a test call does: pending edits are sent, and a draft with errors marks them and doesn't run.
 - **The run's progress is polled**: `useRunQuery` fetches `GET /agents/{id}/runs/{run id}` every 2 s (`RUN_POLL_MS`) while `status` is `running`, and never again once it ends, since a finished run doesn't change. The run the start answered with is put in the cache, so progress shows at once. When the run ends, the scenario list is fetched again for its last results.
 - **A scenario's score opens its result in the right column** (`ScenarioResultPanel`), in place of the side panel: a tab per call, the expectations with failures first (each with its `description`, reason and quote), then the transcript. It reuses the call panel's `SpeechLine` and `FunctionCallLine`. A test call keeps the right column; scores don't open while it's there.
-- **Deleting asks first**, since the scenario's file has no undo.
+- **Deleting asks first**, since the scenario's file has no undo. A delete that fails says so in the tab's status line.
 
 ## The Copilot dock
 
