@@ -1,5 +1,5 @@
 #
-# AgentBuilder — loads a declarative agent (JSON / dict) and compiles its node
+# AgentBuilder — loads a declarative agent (a dict) and compiles its node
 # graph into Pipecat Flows objects.
 #
 #   JSON  ->  AgentConfig (validated)  ->  Pipecat Flows NodeConfig graph
@@ -9,9 +9,7 @@
 # compile + validation here means bot.py never touches the graph internals.
 #
 
-import json
-from pathlib import Path
-from typing import Awaitable, Callable, Mapping, Optional, Union
+from typing import Awaitable, Callable, Mapping, Optional
 
 from loguru import logger
 from pipecat_flows import FlowManager, FlowsFunctionSchema, NodeConfig
@@ -68,11 +66,6 @@ class AgentBuilder:
         if has_errors(issues):
             raise InvalidAgentError(issues)
         return cls(AgentConfig.from_dict(data), tools, on_node)
-
-    @classmethod
-    def from_json(cls, path: Union[str, Path], tools: Mapping[str, Tool]) -> "AgentBuilder":
-        data = json.loads(Path(path).read_text())
-        return cls.from_dict(data, tools)
 
     # ---- compilation -------------------------------------------------------
     def build_initial_node(self) -> NodeConfig:
