@@ -49,7 +49,7 @@ An unknown agent, scenario, run or call id gives 404.
 - **The stored draft is what was sent.** The route stores only the keys in the request, keeps keys the models don't name, and drops `null`s. `GET /agents/{id}` returns only the keys the stored graph has, so a round trip doesn't add defaults to the file.
 - **Saving a version validates first.** With any error, it answers 422 with the issues and saves nothing.
 - **`POST /agents/validate` stores nothing.** The editor can call it as often as the graph changes.
-- **A new agent starts valid:** one `greeting` node that greets the caller and ends the call, with a short persona for spoken replies.
+- **A new agent starts valid:** one `greeting` node that greets the caller and ends the call, with a short persona for spoken replies, and the default `voice_id` and `model` (`DEFAULT_VOICE_ID`, `DEFAULT_MODEL` in `agent_builder/schema.py`), written out so the editor shows them.
 - **Routes are `async def`.** They run one at a time on the event loop, so two storage calls never overlap, and a version number can't be taken twice. Storage calls are quick file operations ([storage.md](storage.md)).
 - **A Copilot message answers before the round runs.** The round runs in a background task; follow it on the events route, then read the conversation. Accept, Discard and New answer 409 while a round runs.
 - **The conversation is sent without the model's items** (its encrypted reasoning and raw tool output); the proposal is sent with its `diff`, `issues` and the card positions it moved (`layout`).

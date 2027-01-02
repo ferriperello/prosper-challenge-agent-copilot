@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
 from agent_builder import has_errors, validate
+from agent_builder.schema import DEFAULT_MODEL, DEFAULT_VOICE_ID
 from agent_builder.tool import Tool
 from storage import AgentStore, UnknownAgentError
 
@@ -124,6 +125,9 @@ def _starter_graph(name: str) -> dict:
     """The graph a new agent starts with: valid, and callable right away."""
     return {
         "name": name,
+        # Written out, so the editor shows them, and the same as every other agent's.
+        "voice_id": DEFAULT_VOICE_ID,
+        "model": DEFAULT_MODEL,
         "persona": (
             "You are a helpful phone assistant. Your responses are spoken aloud, so avoid "
             "emojis, lists, or anything that can't be read out. Keep replies short."

@@ -45,6 +45,8 @@ def test_create_agent_starts_valid_and_callable(client):
     assert created.json() == {"id": "front-desk", "name": "Front Desk"}
     agent = client.get("/agents/front-desk").json()
     assert agent["graph"]["initial_node"] == "greeting"
+    # The voice and model the seeded agents use, shown in the editor from the start.
+    assert (agent["graph"]["voice_id"], agent["graph"]["model"]) == ("21m00Tcm4TlvDq8ikWAM", "gpt-4o")
     assert agent["issues"] == []
 
 
