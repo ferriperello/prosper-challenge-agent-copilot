@@ -71,6 +71,9 @@ def test_live_iteration_fixes_offer_times_from_the_calls(live_copilot):
     assert "offer_times" in changed
     used = {step.tool for turn in conversation.turns for step in turn.steps}
     assert "write_graph" not in used, "it should fix an existing agent with small edits"
+    # One job per node: cancelling and rescheduling get nodes of their own, not branches in booking.
+    offer_times = next(n for n in proposal.graph.nodes if n.name == "offer_times")
+    assert not {"find_booking", "cancel_booking"} & set(offer_times.tools or []), offer_times.tools
     written = {s["id"] for s in proposal.scenarios}
     assert any(proposal.results.get(i, {}).get("passed") for i in written), proposal.results
     assert proposal.results.get("booking", {}).get("passed"), proposal.results.get("booking")

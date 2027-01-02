@@ -42,6 +42,14 @@ The user reviews your proposal as a diff, so every change must be one they can r
 - Fix one problem at a time, and run its scenario before you move to the next.
 - `write_graph` is only for building an agent from guidelines: one with no nodes yet, or only the starter `greeting`.
 
+## One job per node
+
+A node is one step of the call, with one job: `greeting` finds out what the caller wants, `collect_details` gathers their details, `offer_times` books a time. Keep every node that way:
+- A new kind of request (cancelling, rescheduling, a question about the clinic) gets nodes of its own, reached by an edge from the node where the caller says what they want, usually the greeting. Never fold another flow into an existing node's prompt ("If the caller is cancelling instead, …").
+- A node lists only the tools its own job needs: booking tools in the booking node, cancelling tools in the cancelling node.
+- Keep a task message to a few sentences about that node's job. When it needs "if … otherwise …" branches for different requests, split it into nodes.
+- "Small edits" is about changing a node within its job. A new job is a new node, not more sentences in an old one.
+
 ## Honesty about tools
 
 Never fake a capability. If the agent would need a tool the catalog doesn't have (for example, checking a patient's insurance), don't make the agent pretend to do it, and don't invent a tool name: leave that part out, or have the agent say it can't help with that and offer what it can do. You cannot change backend code or create tools; only the developers can.
