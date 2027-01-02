@@ -47,8 +47,9 @@ export interface EditorState {
   markIssues: (issues: Issue[]) => void;
   // Replaces the graph, such as after a rewrite on the server; ids of nodes whose name
   // still matches are kept, so the selection survives. `positions` places nodes the
-  // layout doesn't have yet, such as an accepted proposal's new nodes.
-  setGraph: (graph: Graph, positions?: Layout) => void;
+  // layout doesn't have yet, such as an accepted proposal's new nodes; `moved` replaces
+  // positions it has, such as the cards an accepted proposal moved.
+  setGraph: (graph: Graph, positions?: Layout, moved?: Layout) => void;
   select: (selection: Selection) => void;
 
   updateAgent: (fields: Partial<Pick<Graph, 'name' | 'persona' | 'voice_id' | 'model'>>) => void;
@@ -136,7 +137,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         showCalls: false,
       }),
 
-    setGraph: (graph, positions = {}) => {
+    setGraph: (graph, positions = {}, moved = {}) => {
       const { graph: oldGraph, nodeIds: oldIds, selection, layout } = get();
       // Each new node takes the id of the first unclaimed old node with its name.
       const free = nodesOf(oldGraph).map((node, i) => ({ name: node.name, id: oldIds[i] }));
@@ -157,7 +158,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       set({
         graph,
         nodeIds,
-        layout: autoLayout(graph, { ...positions, ...layout }),
+        layout: autoLayout(graph, { ...positions, ...layout, ...moved }),
         selection: keep ? selection : null,
       });
     },

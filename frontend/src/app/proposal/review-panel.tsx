@@ -40,7 +40,7 @@ export function ReviewPanel({ proposal, review }: ReviewPanelProps) {
           <CopilotText text={proposal.summary} />
         ) : (
           <Typography variant="body2" color="text.secondary">
-            The Copilot hasn't proposed this change yet.
+            The Copilot hasn't proposed a change yet.
           </Typography>
         )}
         {(proposal.diff.agent ?? []).map((change) => (

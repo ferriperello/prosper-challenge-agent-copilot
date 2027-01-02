@@ -122,6 +122,26 @@ describe('proposal review', () => {
     expect(screen.queryByRole('tab', { name: '4 changes' })).not.toBeInTheDocument();
   });
 
+  it('accepts the cards the Copilot moved: the editor keeps their new places', async () => {
+    const moved = { x: 640, y: 352 };
+    const moving: ConversationView = {
+      ...proposed,
+      proposal: { ...proposal, layout: { greeting: moved } },
+    };
+    const accepted: ConversationView = { ...proposed, proposal: null };
+    server.use(
+      http.post(`${api}/agents/scheduler/copilot/accept`, () => {
+        server.use(...copilotHandlers(accepted));
+        return HttpResponse.json(accepted);
+      }),
+    );
+    open(moving);
+
+    await userEvent.click(within(await bar()).getByRole('button', { name: 'Accept' }));
+
+    await waitFor(() => expect(useEditorStore.getState().layout.greeting).toEqual(moved));
+  });
+
   it('says why when the backend refuses to accept', async () => {
     server.use(
       http.post(`${api}/agents/scheduler/copilot/accept`, () =>

@@ -155,8 +155,20 @@ TOOLS = scheduling_tools(SlotCalendar.week_from(date(2026, 12, 28)))
 def test_seed_fills_an_empty_data_folder(tmp_path):
     seed_if_empty(tmp_path / "data", SEED)
     store = AgentStore(tmp_path / "data")
-    assert store.list_agents() == ["scheduler"]
+    assert store.list_agents() == ["arrange", "scheduler"]
     assert store.list_versions("scheduler") == [1]
+
+
+def test_the_arrange_demo_agent_starts_with_every_card_placed_and_scattered(tmp_path):
+    # The layout demo tidies this agent up, so it must start untidy: every node has a
+    # position, and no two cards share a row.
+    seed_if_empty(tmp_path, SEED)
+    store = AgentStore(tmp_path)
+    names = {node["name"] for node in store.get_draft("arrange")["nodes"]}
+    layout = store.get_layout("arrange")
+    assert names <= layout.keys()
+    rows = [layout[name]["y"] for name in names]
+    assert len(set(rows)) == len(rows)
 
 
 def test_seed_leaves_a_data_folder_with_agents_alone(tmp_path):

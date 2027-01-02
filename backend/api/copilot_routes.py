@@ -44,6 +44,7 @@ def create_copilot_router(copilot: CopilotService) -> APIRouter:
                 results=proposal.results,
                 summary=proposal.summary,
                 addresses=proposal.addresses,
+                layout=proposal.layout,
             )
         return ConversationView(
             id=conversation.id,

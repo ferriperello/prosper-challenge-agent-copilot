@@ -12,7 +12,7 @@ You send a message; the Copilot answers it in a **round**, which runs as a backg
 4. Repeat until it answers without calling a tool.
 
 - **`store=False`.** OpenAI keeps no conversation state between requests. The model's items (its encrypted reasoning, tool calls and results) are kept in the conversation's `items` and sent back on every step, with `include=["reasoning.encrypted_content"]`, so it reasons across the round. Everything the Copilot reads is still sent to OpenAI to be processed; what it reads of calls and flagged issues is redacted first ([calls.md](calls.md), "Redaction").
-- **At most 40 tool steps** (`MAX_STEPS`). At the limit, one last request with `tool_choice="none"` asks for a summary of where it stopped.
+- **At most 60 tool steps** (`MAX_STEPS`). At the limit, one last request with `tool_choice="none"` asks for a summary of where it stopped.
 - **A tool mistake is a result, not a crash.** An unknown tool, wrong arguments, a refused edit or an unknown id comes back as `{"error": ...}` for the Copilot to fix. A failed model request ends the round with `status: "error"`.
 - **The conversation is saved after every step**, so a reload shows the finished steps of a running round.
 - **The model** is `COPILOT_MODEL` in `backend/.env`, `gpt-5.5` by default; it shares the OpenAI client with the scenario runner.
@@ -37,16 +37,18 @@ You send a message; the Copilot answers it in a **round**, which runs as a backg
 
 Schemas are generated from the pydantic models, with every `$ref` inlined. Strict mode is off, since the graph models allow extra keys.
 
-Two rules in the prompt shape what the user reviews:
-- **Small edits.** On an agent that already has nodes, the Copilot never uses `write_graph`: it changes only what the evidence points at, one problem at a time, so the diff stays readable.
+The prompt's rules that shape what the user reviews:
+- **Small edits.** On an agent that already has nodes, the Copilot never uses `write_graph`, except to build from guidelines over the starter `greeting` node a new agent starts with: it changes only what the evidence points at, one problem at a time, so the diff stays readable.
+- **Builds arrive arranged, when it can.** Building from guidelines with a tool that moves cards (the demo's pasted `arrange_nodes`), it lays the new agent out as a tree growing to the right before it proposes. It never rearranges cards while fixing an agent unless asked, so a small change stays easy to find.
 - **Missing tools go to the developers.** When something can't be built because the catalog lacks a tool, the summary and the last reply both end with a **For the developers** note the user can forward as is: a suggested tool name, what it does, its inputs and outputs, and the node that would call it.
+- **The same holds for the Copilot's own tools.** Asked for something none of its tools does, such as moving cards on the canvas, it says so, makes no change and no proposal, and ends its reply with a **For the developers** note naming the Copilot tool it would need. A developer adds that tool in `CopilotTools.__init__` with `self._register(...)`, and restarts the backend. `docs/demo/arrange_nodes_tool.py` is such a tool, kept out of `tools.py` on purpose: the demo pastes it in live.
 
 ## The proposal
 
 The Copilot's change, apart from your draft (`Proposal`, in `copilot/conversation.py`):
 - **Created on the round's first change**, an edit or a scenario, from the draft as it was then (`base`), and kept across rounds until you accept or discard it.
-- **Holds** the edited `graph`, its `renames`, the `scenarios` the Copilot wrote, their latest `results`, the `summary`, and the flagged issues it `addresses`. The API adds its `diff` and `issues`.
-- **Accept** saves the graph as the draft, the new scenarios to the agent, and marks each addressed issue (`addressed: {at, conversation, summary}`). It's refused if the draft changed since `base`, so your edits are never overwritten; discard and ask again.
+- **Holds** the edited `graph`, its `renames`, the `scenarios` the Copilot wrote, their latest `results`, the `summary`, the flagged issues it `addresses`, and the card positions it moved (`layout`, by node name; no shipped tool writes it, the demo's pasted `arrange_nodes` does). The API adds its `diff` and `issues`.
+- **Accept** saves the graph as the draft, its `layout` over the stored layout (other positions stay), the new scenarios to the agent, and marks each addressed issue (`addressed: {at, conversation, summary}`). It's refused if the draft changed since `base`, so your edits are never overwritten; discard and ask again.
 - **Discard** drops it, scenarios included.
 - **New conversation** keeps the old conversation file, with any proposal in it.
 - Proposal runs call with `target: "proposal"`; text calls aren't written to the call log, so they never reach production data.
@@ -107,5 +109,6 @@ An edit is a pydantic model in `copilot/edits.py`; `apply(graph, edit)` returns 
 
 - `test_copilot.py`, on the seeded scheduler: each edit and its refusals, a node with two task messages, the working copy's issues, the fix for calls that never reach `confirm` as one `edit_text` that changes one field, and the diff across renames.
 - `test_copilot_round.py`: whole rounds on a scripted model, the items sent back, the step limit, failures, the proposal's lifecycle, and the tools on their own. The OpenAI client is a `MagicMock` whose responses are built from the SDK's own types (`copilot_script.py`); `root` and `deps` (the whole seed, and a runner whose runs pass) are in `conftest.py`.
+- `test_demo_paste.py`: the demo's `arrange_nodes` block, pasted into a copy of `tools.py` after the line its header names: it lays cards in rows and leaves the graph alone. It fails if that line moves or changes, so the demo's paste instructions stay true.
 - `test_copilot_api.py`: the routes, the event stream and its resume. `test_copilot_feed.py`: the feed and the stores. `test_redact.py`: redaction on every generated call.
-- `test_copilot_live.py`, only with `make test-live`: the two jobs on the real API. Iteration: "what's wrong with the calls?" on the scheduler ends with a proposal that changes `offer_times`, a new scenario passing and the booking scenario still passing, made without `write_graph`. Building: the sample guidelines on a new agent end with a proposal without errors, its scenarios passing, insurance named in the summary, and a **For the developers** note in the summary and the last reply. They take minutes and cost money; `-s` prints what the Copilot said and did.
+- `test_copilot_live.py`, only with `make test-live`: the two jobs on the real API. Iteration: "what's wrong with the calls?" on the scheduler ends with a proposal that changes `offer_times`, a new scenario passing and the booking scenario still passing, made without `write_graph`. Building: the sample guidelines on a new agent end with a proposal without errors, its scenarios passing, insurance named in the summary, and a **For the developers** note in the summary and the last reply. A missing Copilot tool: asked to line up the cards on the canvas, it ends with a **For the developers** note and no proposal. They take minutes and cost money; `-s` prints what the Copilot said and did.

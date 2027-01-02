@@ -731,6 +731,12 @@ export type ProposalView = {
      * Addresses
      */
     addresses: Array<string>;
+    /**
+     * Layout
+     */
+    layout: {
+        [key: string]: Position;
+    };
 };
 
 /**

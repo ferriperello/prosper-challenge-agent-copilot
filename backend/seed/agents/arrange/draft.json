@@ -1,0 +1,167 @@
+{
+  "name": "Demo2 Arrange",
+  "voice_id": "21m00Tcm4TlvDq8ikWAM",
+  "model": "gpt-4o",
+  "persona": "You are a warm, efficient scheduling assistant for a healthcare clinic. Your responses are spoken aloud, so avoid emojis, lists, or anything that can't be read out. Keep replies to one or two short sentences. Always use an available function to move the conversation forward.",
+  "initial_node": "greeting",
+  "nodes": [
+    {
+      "name": "greeting",
+      "task_messages": [
+        {
+          "role": "developer",
+          "content": "Greet the caller, say you're the clinic's scheduling assistant, and ask whether they'd like to book an appointment, cancel one, or hear the clinic's opening hours."
+        }
+      ],
+      "edges": [
+        {
+          "function": "want_booking",
+          "description": "The caller wants to book a new appointment.",
+          "target": "collect_details"
+        },
+        {
+          "function": "want_cancel",
+          "description": "The caller wants to cancel an appointment they have.",
+          "target": "find_appointment"
+        },
+        {
+          "function": "ask_hours",
+          "description": "The caller asks when the clinic is open.",
+          "target": "clinic_hours"
+        }
+      ]
+    },
+    {
+      "name": "cancel_done",
+      "task_messages": [
+        {
+          "role": "developer",
+          "content": "Tell the caller their appointment is cancelled, thank them, and say goodbye."
+        }
+      ],
+      "end": true
+    },
+    {
+      "name": "offer_times",
+      "task_messages": [
+        {
+          "role": "developer",
+          "content": "Use check_availability and offer the caller two free times. When they choose one, book it with book_slot, using the slot's id and the caller's full name. Once book_slot returns booked, call booked."
+        }
+      ],
+      "tools": [
+        "check_availability",
+        "book_slot"
+      ],
+      "edges": [
+        {
+          "function": "booked",
+          "description": "Call this once book_slot has booked the chosen slot.",
+          "target": "booking_done"
+        }
+      ]
+    },
+    {
+      "name": "clinic_hours",
+      "task_messages": [
+        {
+          "role": "developer",
+          "content": "Tell the caller the clinic is open Monday to Friday, nine in the morning to five in the afternoon, and say goodbye."
+        }
+      ],
+      "end": true
+    },
+    {
+      "name": "find_appointment",
+      "task_messages": [
+        {
+          "role": "developer",
+          "content": "Ask for the caller's full name, then look up their appointment with find_booking and read it back. Ask them to confirm it's the one to cancel."
+        }
+      ],
+      "tools": [
+        "find_booking"
+      ],
+      "edges": [
+        {
+          "function": "cancel_confirmed",
+          "description": "The caller confirmed the appointment to cancel.",
+          "target": "confirm_cancel",
+          "properties": {
+            "slot_id": {
+              "type": "string",
+              "description": "The id of the booked slot find_booking returned."
+            },
+            "full_name": {
+              "type": "string",
+              "description": "Caller's full name."
+            }
+          },
+          "required": [
+            "slot_id",
+            "full_name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "booking_done",
+      "task_messages": [
+        {
+          "role": "developer",
+          "content": "Read the appointment back to the caller, with their name and the time, thank them, and say goodbye."
+        }
+      ],
+      "end": true
+    },
+    {
+      "name": "collect_details",
+      "task_messages": [
+        {
+          "role": "developer",
+          "content": "Collect the caller's full name and the reason for the visit. Ask for whatever is still missing, one question at a time."
+        }
+      ],
+      "edges": [
+        {
+          "function": "record_details",
+          "description": "Record the caller's name and reason once both are known.",
+          "target": "offer_times",
+          "properties": {
+            "full_name": {
+              "type": "string",
+              "description": "Caller's full name."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Reason for the visit."
+            }
+          },
+          "required": [
+            "full_name",
+            "reason"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "confirm_cancel",
+      "task_messages": [
+        {
+          "role": "developer",
+          "content": "Cancel the appointment with cancel_booking, using the slot id and the caller's full name. Once it returns cancelled, call cancelled."
+        }
+      ],
+      "tools": [
+        "cancel_booking"
+      ],
+      "edges": [
+        {
+          "function": "cancelled",
+          "description": "Call this once cancel_booking has cancelled the appointment.",
+          "target": "cancel_done"
+        }
+      ]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from copilot.diff import GraphDiff
 from copilot.conversation import Turn
 
-from .models import AgentGraph, IssueModel
+from .models import AgentGraph, IssueModel, Position
 
 
 class MessageRequest(BaseModel):
@@ -30,6 +30,8 @@ class ProposalView(BaseModel):
     summary: str | None
     # Flagged issues it addresses, marked on Accept.
     addresses: list[str]
+    # Card positions it moved, by node name; saved into the layout on Accept.
+    layout: dict[str, Position]
 
 
 class ConversationView(BaseModel):

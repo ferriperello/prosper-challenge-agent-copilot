@@ -27,7 +27,7 @@ backend/data/agents/<id>/
 - **An agent's id is a slug of its name when created:** "Prosper Scheduler" becomes `prosper-scheduler`, and a second one `prosper-scheduler-2`. The id never changes, even if the agent is renamed.
 - **Ids are lowercase letters, digits and dashes.** Any other id is treated as unknown, so a request can't point outside `backend/data/agents/`.
 - **Unknown ids and versions raise** `UnknownAgentError`, `UnknownVersionError`, `UnknownScenarioError`, `UnknownRunError`, `UnknownCallError` and `UnknownIssueError`, all `LookupError`s. Scenario and flagged issue ids follow the agent id rules.
-- **Accepting a Copilot proposal writes three stores:** the draft (`AgentStore.save_draft`), its new scenarios (`ScenarioStore.save_scenario`, which names a scenario's file after its name, made unique), and an `addressed` mark on the flagged issues it fixes (`FeedbackStore.mark_addressed`).
+- **Accepting a Copilot proposal writes three stores:** the draft (`AgentStore.save_draft`) and, when it moved cards, the layout (`AgentStore.save_layout`, its positions over the stored ones), its new scenarios (`ScenarioStore.save_scenario`, which names a scenario's file after its name, made unique), and an `addressed` mark on the flagged issues it fixes (`FeedbackStore.mark_addressed`).
 
 ## Writes
 
@@ -37,7 +37,7 @@ Writes are synchronous. Files are a few KB, so a write takes far less than an au
 
 ## Seed data
 
-`backend/data/` is the live store, and git ignores it: autosave, Save and every call write there. The seed lives apart, in the committed `backend/seed/`, in the same layout. Today it holds `scheduler`: a draft and version 1, both copies of `backend/example_flow.json`, four scenarios, 12 generated calls, three flagged issues ([calls.md](calls.md)), and no layout, so the editor lays it out automatically.
+`backend/data/` is the live store, and git ignores it: autosave, Save and every call write there. The seed lives apart, in the committed `backend/seed/`, in the same layout. Today it holds two agents. `scheduler`, named "Demo1 Scheduler": a draft and version 1, both `backend/example_flow.json` under that name, four scenarios, 12 generated calls, three flagged issues ([calls.md](calls.md)), and no layout, so the editor lays it out automatically. `arrange`, named "Demo2 Arrange": a small agent that books, cancels and tells the opening hours, as a draft and version 1, with a `layout.json` that scatters its cards on purpose, for the demo where the Copilot gains a tool to arrange them. It has no calls, scenarios or flagged issues.
 
 - **`seed_if_empty(data, seed)`** (`backend/storage/seed.py`) copies the seed into the data folder at startup, called by `bot.py`, only when the data folder holds no agents. An agent deleted by hand stays deleted.
 - **To reset, or to pick up seeds added later,** stop the backend, delete `backend/data/`, and start it again.

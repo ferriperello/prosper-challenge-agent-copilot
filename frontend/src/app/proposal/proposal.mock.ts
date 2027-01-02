@@ -86,6 +86,7 @@ export const proposal: ProposalView = {
   },
   summary: 'Calls now **move on to confirm** after booking.',
   addresses: [],
+  layout: {},
 };
 
 export const MOVE_ON_TEXT = MOVE_ON.trim();

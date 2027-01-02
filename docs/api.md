@@ -52,5 +52,5 @@ An unknown agent, scenario, run or call id gives 404.
 - **A new agent starts valid:** one `greeting` node that greets the caller and ends the call, with a short persona for spoken replies.
 - **Routes are `async def`.** They run one at a time on the event loop, so two storage calls never overlap, and a version number can't be taken twice. Storage calls are quick file operations ([storage.md](storage.md)).
 - **A Copilot message answers before the round runs.** The round runs in a background task; follow it on the events route, then read the conversation. Accept, Discard and New answer 409 while a round runs.
-- **The conversation is sent without the model's items** (its encrypted reasoning and raw tool output); the proposal is sent with its `diff` and `issues`.
+- **The conversation is sent without the model's items** (its encrypted reasoning and raw tool output); the proposal is sent with its `diff`, `issues` and the card positions it moved (`layout`).
 - **A scenario run answers before it runs.** `POST /agents/{id}/runs` stores the run with `status: "running"` and answers 202; the calls run in a background task, and `GET` shows `progress` as each call ends, then `status: "done"` with `results`, or `"error"`. Without `scenario_ids`, it runs every scenario. See [scenarios.md](scenarios.md).

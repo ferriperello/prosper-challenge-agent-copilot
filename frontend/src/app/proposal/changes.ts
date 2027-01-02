@@ -1,5 +1,5 @@
 import type { EdgeChange, NodeChange, ProposalView } from 'client/types.gen';
-import { edgeKey, type NodeId, nodesOf, type Selection } from '../editor/editor.types';
+import { END, edgeKey, type NodeId, nodesOf, type Selection, START } from '../editor/editor.types';
 import { fieldLabel } from './field-diff';
 import type { ReviewGraph } from './review';
 
@@ -24,7 +24,8 @@ export function reviewNodeOf(review: ReviewGraph, name: string, removed: boolean
   return index === -1 ? null : review.nodeIds[index];
 }
 
-// The proposal's changes as rows: the agent's fields, then nodes, then edges.
+// The proposal's changes as rows: the agent's fields, then nodes, then edges, then the
+// cards it moved on the canvas, as one row.
 export function changeRows(proposal: ProposalView, review: ReviewGraph): ChangeRow[] {
   const { diff } = proposal;
   const removedNodes = new Set(
@@ -79,7 +80,20 @@ export function changeRows(proposal: ProposalView, review: ReviewGraph): ChangeR
             : null,
     };
   });
-  return [...agent, ...nodes, ...edges];
+  // The Start and End markers can move too, but only cards count.
+  const moved = Object.keys(proposal.layout).filter((key) => key !== START && key !== END).length;
+  const layout: ChangeRow[] =
+    moved === 0
+      ? []
+      : [
+          {
+            key: 'layout',
+            text: `Layout: ${moved} ${moved === 1 ? 'card' : 'cards'} moved`,
+            change: 'changed',
+            selection: null,
+          },
+        ];
+  return [...agent, ...nodes, ...edges, ...layout];
 }
 
 // A scenario's latest result on the proposal, with the stored run it came from.

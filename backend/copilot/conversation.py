@@ -51,6 +51,9 @@ class Proposal(BaseModel):
     scenarios: list[dict[str, Any]] = []
     # The flagged issues it addresses, named in `propose`; Accept marks each one addressed.
     addresses: list[str] = []
+    # New card positions by node name, as `{x, y}`, for the nodes it moved. Shown on the
+    # canvas while you review; Accept saves them into the agent's layout.
+    layout: dict[str, dict[str, float]] = {}
 
 
 class Conversation(BaseModel):

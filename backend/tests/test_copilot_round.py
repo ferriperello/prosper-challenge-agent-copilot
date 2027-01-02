@@ -157,6 +157,18 @@ def test_accept_puts_the_proposal_in_the_draft_with_its_scenarios_and_marks_the_
     assert issue["addressed"]["conversation"] == conversation.id
 
 
+def test_accept_saves_the_cards_it_moved_and_keeps_the_other_positions(root, deps):
+    deps.agents.save_layout("scheduler", {"greeting": {"x": 0, "y": 0}, "confirm": {"x": 900, "y": 40}})
+    copilot = proposed(root, deps)
+    conversation = copilot.current("scheduler")
+    conversation.proposal.layout = {"greeting": {"x": 0, "y": 176}}
+    ConversationStore(root).save("scheduler", conversation.model_dump(mode="json"))
+
+    copilot.accept("scheduler")
+
+    assert deps.agents.get_layout("scheduler") == {"greeting": {"x": 0, "y": 176}, "confirm": {"x": 900, "y": 40}}
+
+
 def test_accept_refuses_when_the_draft_changed_since_the_proposal(root, deps):
     copilot = proposed(root, deps)
     draft = deps.agents.get_draft("scheduler")

@@ -21,7 +21,7 @@ from .tools import CopilotTools, Publish
 
 # The most tool steps in one round. At the limit, one last request without tools asks the
 # Copilot for a summary of where it stopped, and the proposal stays as it is.
-MAX_STEPS = 40
+MAX_STEPS = 60
 
 INSTRUCTIONS = (Path(__file__).parent / "prompt.md").read_text()
 

@@ -15,8 +15,8 @@ const refused = (error: unknown) =>
 
 // Accepts the proposal. The backend writes the draft, saves the proposal's scenarios and
 // marks the flagged issues it addresses; the editor then takes the new graph into its
-// store, with the review's positions for the new nodes. Autosave sends it back, with the
-// same graph the backend has and the new positions.
+// store, with the review's positions for the new nodes and the proposal's for the cards
+// it moved. Autosave sends it back, with the same graph the backend has and the new positions.
 export const useAcceptMutation = (agentId: string) => {
   const queryClient = useQueryClient();
   const path = { path: { agent_id: agentId } };
@@ -27,7 +27,7 @@ export const useAcceptMutation = (agentId: string) => {
       return { conversation: data, proposal, layout };
     },
     onSuccess: ({ conversation, proposal, layout }) => {
-      useEditorStore.getState().setGraph(proposal.graph, layout);
+      useEditorStore.getState().setGraph(proposal.graph, layout, proposal.layout);
       useEditorStore.getState().select(null);
       queryClient.setQueryData<ConversationView>(conversationKey(agentId), conversation);
       void queryClient.invalidateQueries({ queryKey: listScenariosQueryKey(path) });

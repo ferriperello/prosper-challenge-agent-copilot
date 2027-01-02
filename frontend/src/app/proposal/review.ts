@@ -21,8 +21,9 @@ export interface ReviewGraph {
   nodeIds: NodeId[];
   // By node id, and by `edgeKey` for edges; absent means unchanged.
   changes: ChangeMarks;
-  // Known cards keep their positions; a renamed node keeps its old name's; a new node takes
-  // the free spot beside the node leading to it. An agent with no positions is laid out by dagre.
+  // A card the Copilot moved takes its new place; other known cards keep theirs; a renamed
+  // node keeps its old name's; a new node takes the free spot beside the node leading to it.
+  // An agent with no positions is laid out by dagre.
   layout: Layout;
 }
 
@@ -83,11 +84,12 @@ export function reviewGraph(proposal: ProposalView, layout: Layout): ReviewGraph
     graph: display,
     nodeIds,
     changes: { nodes: nodeChanges, edges: edgeChanges },
-    layout: place(display, diff.nodes, layout),
+    // A card that only moved carries no mark: the Changes tab lists the move once.
+    layout: place(display, diff.nodes, { ...layout, ...proposal.layout }),
   };
 }
 
-// Positions for the review graph's nodes, keeping every position the draft has.
+// Positions for the review graph's nodes, keeping every position in `layout`.
 function place(graph: Graph, changes: NodeChange[], layout: Layout): Layout {
   const positions: Layout = { ...layout };
   for (const change of changes) {

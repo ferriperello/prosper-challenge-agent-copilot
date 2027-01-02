@@ -37,7 +37,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `backend/api/` | The editor's HTTP routes, added to the runner's app by `bot.py`: agents and tools in `routes.py`, scenarios and runs in `scenario_routes.py`, calls, funnel and flagged issues in `call_routes.py`, the Copilot in `copilot_routes.py`. |
 | `backend/storage/` | `AgentStore` (drafts, versions, layout), `CallLog` (call records), `ScenarioStore` (scenarios and runs) and `FeedbackStore` (flagged issues), as JSON files, and `seed_if_empty`. |
 | `backend/data/` | The live store: agents, their calls, scenarios, runs and flagged issues. Ignored by git; filled from `backend/seed/` at startup when it holds no agents. Tests never read it. |
-| `backend/seed/` | The committed seed: the `scheduler` agent, its scenarios, generated calls and flagged issues, in the data folder's layout. |
+| `backend/seed/` | The committed seed, in the data folder's layout: the `scheduler` agent (named "Demo1 Scheduler"), its scenarios, generated calls and flagged issues; and `arrange`, a small agent whose `layout.json` scatters its cards on purpose, for the demo. |
 | `backend/scripts/` | Scripts run by hand: `generate_calls.py` makes the seeded calls from `personas.json`. |
 | `frontend/src/routes/` | File-based TanStack Router routes. `src/routeTree.gen.ts` is generated from them by the Vite plugin. |
 | `frontend/src/app/<feature>/` | One folder per feature: query hooks (`<feature>.client.ts`), components, MSW handlers (`<feature>.mock.ts`), tests. |
@@ -51,6 +51,7 @@ Secrets go in `backend/.env` (copy `backend/.env.example`).
 | `frontend/src/shared-theme/` | The MUI theme. |
 | `backend/tests/` | pytest tests. Run `uv run pytest` in `backend/`. |
 | `backend/example_flow.json` | An example agent: a clinic scheduler. |
+| `docs/demo/` | The demo script, and `arrange_nodes_tool.py`, the Copilot tool a developer pastes into `backend/copilot/tools.py` during the demo. Never commit it into `tools.py`; `backend/tests/test_demo_paste.py` checks the paste. |
 
 ## Docs
 

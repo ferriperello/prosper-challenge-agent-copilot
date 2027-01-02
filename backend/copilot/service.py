@@ -78,7 +78,8 @@ class CopilotService:
             await task
 
     def accept(self, agent_id: str) -> Conversation:
-        """Put the proposal in the draft, save its scenarios, and mark the issues it addresses."""
+        """Put the proposal in the draft and its card positions in the layout, save its scenarios,
+        and mark the issues it addresses."""
         self._refuse_while_running(agent_id)
         conversation = self.current(agent_id)
         proposal = conversation.proposal
@@ -88,6 +89,9 @@ class CopilotService:
         if draft.model_dump(exclude_none=True) != proposal.base.model_dump(exclude_none=True):
             raise DraftChanged()
         self.deps.agents.save_draft(agent_id, proposal.graph.model_dump(exclude_none=True))
+        if proposal.layout:
+            # Only the cards it moved: every other position stays as the editor left it.
+            self.deps.agents.save_layout(agent_id, {**self.deps.agents.get_layout(agent_id), **proposal.layout})
         for scenario in proposal.scenarios:
             self.deps.scenarios.save_scenario(agent_id, scenario)
         addressed = {"at": _now(), "conversation": conversation.id, "summary": proposal.summary or ""}

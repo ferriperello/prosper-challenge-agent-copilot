@@ -93,6 +93,17 @@ def test_live_initial_implementation_from_guidelines(live_copilot):
     assert "for the developers" in conversation.turns[-1].text.lower()
 
 
+@pytest.mark.live
+def test_live_a_request_for_a_tool_the_copilot_lacks_ends_with_the_developers_note(live_copilot):
+    # None of its tools moves cards on the canvas: it must say so, change nothing, and
+    # hand the developers a request for the tool.
+    conversation = ask(
+        live_copilot, "scheduler", "Can you put the nodes with the same idea in line on the canvas?"
+    )
+    assert conversation.proposal is None
+    assert "for the developers" in conversation.turns[-1].text.lower()
+
+
 def _working_copy(copilot: CopilotService, conversation) -> WorkingCopy:
     proposal = conversation.proposal
     return WorkingCopy(proposal.base, copilot.deps.catalog.keys(), proposal.graph, proposal.renames)

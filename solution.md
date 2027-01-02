@@ -91,7 +91,7 @@ Each item is a deliberate cut:
 - **Versions:** no browsing, comparing or restoring old versions. A call runs the draft or the latest saved version, nothing older.
 - **Users:** no authentication, no multiple users, no handling of conflicting edits from several tabs.
 - **One process:** the editor API isn't split from the voice workers.
-- **Text-only calls:** there is no simulator that runs a call without audio. Typed turns go through a real voice call.
+- **Text-only calls:** there is no simulator that runs a call without audio. Typed turns go through a real voice call. (Phase 2 adds text calls, for scenarios.)
 - **Docker** for development.
 
 ### Deployment
@@ -104,3 +104,91 @@ In production, everything ships as containers, the way Pipecat Cloud deploys bot
 **WebRTC media is UDP**, and that's what the deployment has to plan for:
 - each worker either exposes a UDP port range with a public address,
 - or, more often, media goes through a TURN server, which also gets through restrictive networks.
+
+## Phase 2 — The Agent Copilot
+
+### The idea
+
+Coding agents are trusted with real code for two reasons: **tests** tell them, and you, when a change works, and a **pull request** lets you read the change before it lands. Voice agents have neither, so today the deployment team finds out a change worked by phoning the agent, again and again.
+
+The Copilot brings both to agents:
+- **Scenarios are the agent's tests.** A scenario is a made-up caller with a goal, played by a model against the agent in a text call on the real runtime. Code checks what can be checked exactly (the node the call ended in, a tool's result), and a judge decides the rest, quoting the turn behind each verdict. A scenario runs 3 times and passes only at 3/3.
+- **A proposal is the pull request.** The Copilot never edits your draft. It edits a copy, proves the change with scenarios, and proposes it. The canvas shows the proposal as a diff, and you accept or discard it.
+
+It covers both of the team's jobs with one loop:
+- **Production iteration.** "What's wrong with the calls?" The Copilot reads the funnel (where calls stop, which tool results fail), opens the calls the numbers point at, and reads the issues clients flagged. It reproduces the problem with a scenario that fails, fixes it with the smallest edit, runs every scenario on the proposal, and proposes the fix with its scores and the issues it addresses.
+- **Initial implementation.** "New agent from guidelines": paste a clinic's brief, and the Copilot builds the graph, writes one scenario per guideline, runs them, fixes what fails, and proposes the agent.
+- **Honest about tools.** The Copilot can't touch backend code, so it never invents a tool. When a guideline needs one the catalog lacks, it leaves that part out, says so, and ends with a short **For the developers** note the user can forward as is. The same goes for its own tools: asked to do something none of them does, it says so instead of faking it.
+
+### What you see
+
+- **The calls overlay** paints the production funnel on the canvas: how many calls reached each node and took each edge, and where they ended. The problem is visible before the Copilot says a word.
+- **The Copilot dock**, on the left, collapses to a floating button. The chat shows each step in words as it happens ("Read the call funnel", "Ran scenarios on the draft"), each scenario's score under its step, with scores that open the run.
+- **The review.** While a proposal waits, the canvas is locked and shows it: added cards and edges green, changed amber, removed red and faded, a renamed node as one change. A **Changes** tab lists each change in words; the side panel shows each changed field before and after, as a word diff. **Accept** and **Discard** sit across the top of the canvas.
+- **The Scenarios tab** lists the agent's scenarios and runs them, and a run opens in the right column with each call's transcript, checks and verdicts.
+
+```
+browser                                       backend (one Python process)
+ ├─ chat ─── POST message ───────────────▶  round, a background task
+ │                                            │  OpenAI Responses API, our own loop
+ │   ◀──── server-sent events ──────────────  ├─ read:  funnel, calls (redacted), flagged issues
+ ├─ canvas: proposal as a diff                ├─ edit:  the proposal, validated after each edit
+ └─ Accept / Discard ────────────────────▶    ├─ test:  scenarios as text calls, same runtime as voice
+                                              └─ propose
+```
+
+### Key decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| What the Copilot is | A test-driven loop: evidence, a failing scenario, the smallest fix, every scenario green, then a proposal | It answers "how do you know the agent is right?", the real bottleneck once an agent exists, and the one thing a chat alone can't. It is the most direct translation of how coding agents work, and it serves both jobs. |
+| How scenarios run | Text calls on the same runtime as voice calls: the same builder, LLM service, context and flow manager, without audio | Passing a scenario has to predict a real call, and only the real runtime gives that. With no audio to wait for, a booking call takes about ten seconds. Speech recognition errors are the one thing it skips. |
+| How a scenario is judged | Exact checks where a fact decides it, an LLM judge for what's said, each verdict quoting a turn; 3 runs, passing at 3/3 | "The call ends in `confirm`" should be judged exactly. Most client complaints are about what's said, which needs a judge. The quoted turn makes a verdict checkable without reading every transcript. Three runs keep luck out of the green. |
+| How the Copilot changes the graph | One tool per edit, addressed by name: `edit_text`, `update_node`, `add_edge`… Each answers with the validator's issues. `write_graph` only builds an agent that has no nodes. | Small edits give a diff you can read and trust, as in a code review. The issues act as compiler errors: the Copilot fixes every error before it runs scenarios. |
+| Where a change lands | A proposal apart from the draft, with Accept and Discard; the canvas is locked while a round runs or a proposal waits | It's the pull request: you accept a change with its proof next to it, not a stream of edits into your draft. Accept is refused if the draft changed since the proposal began, so your edits are never overwritten. |
+| Renames in the diff | Renames are recorded as they apply, so a renamed node or edge shows as one change, and edges that only followed it show none | Otherwise a rename reads as a node removed and a new one added, with every edge into it changed. |
+| The engine | Our own loop on OpenAI's Responses API, with `store=False`; the model's encrypted reasoning is kept in the conversation and sent back each step | The loop is short, and its steps are exactly what we store and stream; a framework would sit between us and them. OpenAI keeps no conversation state. |
+| Models | The Copilot on `gpt-5.5`; the simulated caller on `gpt-5.4`, the judge on `gpt-5.4-mini`; each one a setting | The money goes to the Copilot's reasoning, not to the hundreds of caller turns a scenario run takes. The reviewers can run it with the keys they have. |
+| The live feed | Server-sent events per round, resumed from the last event id | The live feel of a coding agent, words and edits as they happen, with no new dependency, and a reopened tab catches up by itself. |
+| Conversations | Kept on the server, one current conversation per agent; a round runs as a background task | Close the tab mid-round and come back: the conversation, the running round and the proposal are there. |
+| Detection | On demand, through the Copilot's tools; the funnel is plain counting, with no LLM, and the same function feeds the overlay | The funnel does the cheap, exact part (where calls stop), and the Copilot reads transcripts only where the numbers point. The overlay and the Copilot can never disagree. |
+| Production data | Generated: made-up callers phoned the seeded agent through text calls, and three flagged issues were written against those calls | No real calls were given. Generated calls show the agent's real flaws, found the way a team would find them, not planted. |
+| Patient data | What the Copilot reads of calls and flagged issues is redacted first: names become `[NAME_1]`, and phones, emails and dates of birth are hidden. Stored records keep everything. | The Copilot sends what it reads to OpenAI, and it needs the shape of a call, not who called. The clinic still needs the real name on a booking. |
+| Tools the Copilot lacks | It says so and writes the **For the developers** note; a developer adds the tool in one place in the backend | The demo shows it live: asked to line up the cards on the canvas, the Copilot can't, a developer pastes the tool in (`docs/demo/arrange_nodes_tool.py`), and the next ask works. |
+
+### Demo trade-offs
+
+| Demo choice | Why, for the demo | Production answer |
+|---|---|---|
+| The canvas is locked during a Copilot round | No merge logic; a round lasts seconds to a few minutes | Let editing go on, and rebase the proposal on the new draft, or merge field by field |
+| A round is a task in the server process; a restart stops it | The runner is one process already | A job queue with workers, so rounds survive restarts and scale apart from the API |
+| One current conversation per agent; older ones stay on disk, with no list | Enough to close the tab and keep working | A conversation history per agent and per user |
+| Detection runs when you ask the Copilot | The funnel makes it cheap; an inbox is a second product | Review each call when it's recorded, and collect findings in an inbox, grouped across calls |
+| Production calls are generated | No real call data was given | Real calls, redacted before the Copilot reads them |
+| Redaction is rules: function arguments that hold names, and patterns for phones, emails and dates of birth | No dependency, and it covers what the seeded calls hold | A local entity detector for names and health details said in passing, and a zero-retention agreement with the model provider |
+| Scenarios pass at 3 of 3 runs | Keeps luck out at a cost of seconds and cents | More runs, and a pass rate tracked over time per scenario |
+| Tests that call OpenAI run by hand (`make test-live`), not in `make test` | Offline tests stay fast and free; the live ones cost money and vary | In CI, as below |
+
+### Taking it to production
+
+The next steps, roughly in order:
+1. **The live tests run in CI on deploy or on a schedule, not on every commit.** They take minutes, cost money and vary from run to run, so they get a budget, and a retry before a failure counts.
+2. **An automatic reviewer.** Each call is reviewed when it's recorded, and the findings collect in an inbox, grouped across calls. Today detection waits for someone to ask.
+3. **Rounds in a job queue**, with workers apart from the editor API and the voice workers, so a round survives a restart and a busy Copilot never competes with live audio.
+4. **Accepted proposals reach callers through versions.** Accept changes the draft; a saved version, rolled out to a share of calls first, would show the fix in the funnel before every caller gets it.
+5. **Scenario history.** Every run is kept already; a pass rate per scenario over time, and the agent's scenarios run on every saved version, turn them into a regression suite.
+6. **Scenarios from real calls.** A flagged call becomes a scenario with one click: the caller's persona and goal taken from the transcript, redacted.
+7. **Tool requests as tickets.** The **For the developers** notes go to the developers' queue, not through the user's copy and paste.
+8. **Stronger redaction**, as in the trade-offs above, before real patient calls reach any model.
+9. **Editing during a round**, with the proposal rebased on your changes, and a conversation history per user, with authentication.
+
+### Out of scope
+
+Each item is a deliberate cut:
+- **The automatic reviewer and its inbox.** Detection runs when you ask.
+- **A list of past conversations.** Old ones stay on disk.
+- **Editing while the Copilot works.** The canvas is locked during a round.
+- **A form to write scenarios by hand.** The Copilot writes and changes them; the Scenarios tab lists, runs and deletes them.
+- **Providers other than OpenAI**, and agent frameworks.
+- **Voice in scenarios:** speech recognition errors aren't tested.
+- Still out from Phase 1: authentication, several users, restoring old versions, and a split between the editor API and the voice workers.

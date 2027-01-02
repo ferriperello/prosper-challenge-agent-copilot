@@ -1,0 +1,42 @@
+{
+  "__start": {
+    "x": -220,
+    "y": 330
+  },
+  "greeting": {
+    "x": 700,
+    "y": 380
+  },
+  "collect_details": {
+    "x": 60,
+    "y": 620
+  },
+  "offer_times": {
+    "x": 980,
+    "y": 60
+  },
+  "booking_done": {
+    "x": 380,
+    "y": 260
+  },
+  "find_appointment": {
+    "x": 1100,
+    "y": 520
+  },
+  "confirm_cancel": {
+    "x": 120,
+    "y": 140
+  },
+  "cancel_done": {
+    "x": 640,
+    "y": 700
+  },
+  "clinic_hours": {
+    "x": 420,
+    "y": 20
+  },
+  "__end": {
+    "x": 1460,
+    "y": 330
+  }
+}

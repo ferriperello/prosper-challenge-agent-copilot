@@ -100,3 +100,15 @@ def test_discard_and_new_conversation(api):
 
 def test_an_unknown_agent_is_404(api):
     assert api.get("/agents/billing/copilot").status_code == 404
+
+
+def test_the_proposal_carries_the_cards_it_moved(api, root):
+    api.post("/agents/scheduler/copilot/messages", json={"text": "Fix it."})
+    stored = settled(api)
+    store = ConversationStore(root)
+    conversation = store.current("scheduler")
+    conversation["proposal"]["layout"] = {"greeting": {"x": 0, "y": 176}}
+    store.save("scheduler", conversation)
+
+    assert stored["proposal"]["layout"] == {}
+    assert api.get("/agents/scheduler/copilot").json()["proposal"]["layout"] == {"greeting": {"x": 0, "y": 176}}

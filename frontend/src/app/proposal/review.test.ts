@@ -69,6 +69,15 @@ describe('review graph', () => {
     expect(nodesOf(review.graph).find((n) => n.name === 'offer_times')?.edges).toHaveLength(1);
   });
 
+  it('puts a card the Copilot moved at its new place, with no mark', () => {
+    const moved = { x: 0, y: 528 };
+    const review = reviewGraph({ ...proposal, layout: { greeting: moved } }, layout);
+
+    expect(review.layout.greeting).toEqual(moved);
+    expect(review.changes.nodes[idOf(review, 'greeting')]).toBeUndefined();
+    expect(review.layout.confirm).toEqual(layout.confirm);
+  });
+
   it('lays out an agent built from nothing', () => {
     const review = reviewGraph({ ...proposal, base: { name: 'New', nodes: [] } }, {});
     for (const node of nodesOf(review.graph)) expect(review.layout[node.name ?? '']).toBeDefined();
@@ -92,5 +101,19 @@ describe('change rows', () => {
       source: idOf(review, 'greeting'),
       function: 'go_to_find_booking',
     });
+  });
+
+  it('list the cards the Copilot moved as one row', () => {
+    const moving: ProposalView = {
+      ...proposal,
+      layout: {
+        greeting: { x: 0, y: 0 },
+        confirm: { x: 320, y: 0 },
+        __start: { x: -248, y: 30 },
+      },
+    };
+    const rows = changeRows(moving, reviewGraph(moving, layout));
+
+    expect(rows.at(-1)).toMatchObject({ text: 'Layout: 2 cards moved', selection: null });
   });
 });
