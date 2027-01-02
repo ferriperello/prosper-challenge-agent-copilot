@@ -10,6 +10,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
+from loguru import logger
 
 from agent_builder import has_errors, validate
 from runtime import AgentChoice
@@ -84,9 +85,10 @@ def create_scenario_router(
         try:
             await runs.execute(choice, run, chosen)
         # A failure here is ours, not the agent's: `execute` stored it on the run, so
-        # the run shows it instead of hanging, and there is nobody else to tell.
+        # the run shows it instead of hanging. The log keeps the traceback for us.
         except Exception:
-            pass
+            # `logger.exception` logs at error level with the traceback of the error being handled.
+            logger.exception(f"Scenario run {run['id']} failed")
 
     return router
 
