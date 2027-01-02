@@ -19,7 +19,7 @@ You send a message; the Copilot answers it in a **round**, which runs as a backg
 
 ## Its tools
 
-`CopilotTools` (`copilot/tools.py`) holds every tool's JSON schema and handler, for one round.
+`CopilotTools` (`copilot/tools.py`) is the registry for one round: it holds every tool's JSON schema and handler, and runs a call by name. The tools themselves live in `copilot/tool_groups.py`, in four groups: `ReadTools`, `EditTools`, `ScenarioTools` and `ProposeTools`. Each group takes only the narrow interfaces it uses (`Drafts`, `Calls`, `FlaggedIssues`, `Scenarios`, Protocols defined there) and adds its tools with `register`. A developer adds a one-off tool in `CopilotTools.__init__` with `self._register(...)`; a set of tools gets its own group.
 
 | Tool | Does |
 |---|---|
