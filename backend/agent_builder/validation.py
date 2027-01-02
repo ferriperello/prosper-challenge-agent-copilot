@@ -29,6 +29,12 @@ from .schema import AgentConfig
 # `Literal[...]` allows only these exact values; a type checker rejects any other string.
 Severity = Literal["error", "warning"]
 
+# The roles a task message can have: OpenAI refuses any other, and only when a call starts.
+MESSAGE_ROLES = ("system", "developer", "user", "assistant")
+# The keywords that make a field's JSON schema say what it accepts.
+SCHEMA_KEYWORDS = ("type", "enum", "const", "anyOf", "oneOf")
+JSON_TYPES = ("string", "number", "integer", "boolean", "object", "array", "null")
+
 
 # `frozen=True` makes instances immutable, and therefore usable in sets and as dict keys.
 @dataclass(frozen=True)
@@ -90,6 +96,7 @@ def check_shape(data: dict) -> list[Issue]:
         label = f"Node {position}" if _blank(name) else name
         if _blank(name):
             issues.append(_missing(f"Node {position} has no 'name'.", ref))
+        issues.extend(_check_messages_shape(node.get("task_messages", []), label, ref))
         issues.extend(_check_edges_shape(node.get("edges", []), label, ref))
         tools = node.get("tools", [])
         if not isinstance(tools, list) or not all(isinstance(x, str) for x in tools):
@@ -115,11 +122,54 @@ def _check_edges_shape(edges: object, label: str, node: str | None) -> list[Issu
         for key in ("function", "description", "target"):
             if _blank(edge.get(key)):
                 issues.append(_missing(f"'{edge_label}' in '{label}' has no '{key}'.", node, function))
-        if not isinstance(edge.get("properties", {}), dict):
+        properties = edge.get("properties", {})
+        if not isinstance(properties, dict):
             issues.append(_missing(f"'{edge_label}' in '{label}' has 'properties' that is not an object.", node, function))
+        else:
+            # `.items()` yields (key, value) pairs.
+            for field_name, schema in properties.items():
+                problem = _schema_problem(schema)
+                if problem:
+                    message = f"Field '{field_name}' of '{edge_label}' in '{label}' {problem}."
+                    issues.append(_missing(message, node, function))
         if not isinstance(edge.get("required", []), list):
             issues.append(_missing(f"'{edge_label}' in '{label}' has 'required' that is not a list.", node, function))
     return issues
+
+
+def _check_messages_shape(messages: object, label: str, node: str | None) -> list[Issue]:
+    """Task messages that OpenAI would refuse: each needs a known `role` and a text `content`."""
+    if not isinstance(messages, list):
+        return [_missing(f"'{label}' has 'task_messages' that is not a list.", node)]
+    issues = []
+    for position, message in enumerate(messages, start=1):
+        if not isinstance(message, dict):
+            issues.append(_missing(f"Task message {position} of '{label}' is not an object.", node))
+            continue
+        if message.get("role") not in MESSAGE_ROLES:
+            roles = ", ".join(MESSAGE_ROLES)
+            issues.append(_missing(f"Task message {position} of '{label}' needs a 'role': one of {roles}.", node))
+        if not isinstance(message.get("content"), str):
+            issues.append(_missing(f"Task message {position} of '{label}' needs its text in 'content'.", node))
+    return issues
+
+
+def _schema_problem(schema: object) -> str | None:
+    """Why one field's JSON schema would be refused, or None when it looks usable.
+
+    Not a full JSON Schema check: it catches the usual mistake, a bare type name such
+    as `"string"` in place of `{"type": "string"}`.
+    """
+    if not isinstance(schema, dict):
+        return 'is not a JSON schema object, such as {"type": "string"}'
+    if not any(key in schema for key in SCHEMA_KEYWORDS):
+        return "has no 'type' (or 'enum', 'const', 'anyOf', 'oneOf')"
+    kind = schema.get("type")
+    # A schema's type is one name, or a list of them; `isinstance(x, str)` is True for text.
+    kinds = [kind] if isinstance(kind, str) else kind if isinstance(kind, list) else []
+    if "type" in schema and (not kinds or any(k not in JSON_TYPES for k in kinds)):
+        return f"has a 'type' that isn't one of {', '.join(JSON_TYPES)}"
+    return None
 
 
 def _blank(value: object) -> bool:

@@ -91,6 +91,49 @@ def test_edge_with_properties_not_an_object(agent):
     ]
 
 
+def test_a_field_given_as_a_bare_type_name(agent):
+    node(agent, "offer_times")["edges"][0]["properties"]["slot"] = "string"
+    (issue,) = validate(agent, TOOLS.keys())
+    assert (issue.severity, issue.node, issue.function) == ("error", "offer_times", "select_time")
+    assert issue.message.startswith("Field 'slot' of 'select_time' in 'offer_times' is not a JSON schema object")
+
+
+def test_a_field_schema_with_an_unknown_type(agent):
+    node(agent, "offer_times")["edges"][0]["properties"]["slot"] = {"type": "text"}
+    (issue,) = validate(agent, TOOLS.keys())
+    assert "has a 'type' that isn't one of string" in issue.message
+
+
+def test_a_field_schema_that_says_nothing(agent):
+    node(agent, "offer_times")["edges"][0]["properties"]["slot"] = {"description": "The chosen slot."}
+    (issue,) = validate(agent, TOOLS.keys())
+    assert "has no 'type'" in issue.message
+
+
+def test_field_schemas_with_enum_or_several_types_pass(agent):
+    fields = node(agent, "offer_times")["edges"][0]["properties"]
+    fields["slot"] = {"enum": ["monday-9", "monday-10"]}
+    fields["note"] = {"type": ["string", "null"]}
+    assert validate(agent, TOOLS.keys()) == []
+
+
+def test_task_message_without_a_known_role_or_text(agent):
+    node(agent, "confirm")["task_messages"] = [{"role": "bot", "content": "Say goodbye."}, {"role": "developer"}]
+    assert validate(agent, TOOLS.keys()) == [
+        Issue(
+            "error",
+            "Task message 1 of 'confirm' needs a 'role': one of system, developer, user, assistant.",
+            "confirm",
+        ),
+        Issue("error", "Task message 2 of 'confirm' needs its text in 'content'.", "confirm"),
+    ]
+
+
+def test_task_messages_not_a_list(agent):
+    node(agent, "confirm")["task_messages"] = "Say goodbye."
+    assert validate(agent, TOOLS.keys()) == [Issue("error", "'confirm' has 'task_messages' that is not a list.", "confirm")]
+
+
 def test_shape_issues_hide_graph_issues(agent):
     del agent["name"]
     node(agent, "confirm")["end"] = False  # a dead end, a graph issue
