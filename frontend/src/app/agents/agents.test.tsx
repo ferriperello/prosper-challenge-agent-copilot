@@ -1,11 +1,14 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { renderApp } from 'tests/render-app';
 import { server } from 'tests/setup';
 import { copilotHandlers } from '../copilot/copilot.mock';
 import { stubEventSource } from '../copilot/event-source.mock';
 import { agentsHandlers } from './agents.mock';
 import { buildRequest } from './new-agent-dialog';
+
+const api = 'http://localhost:7860';
 
 describe('agents list', () => {
   it('lists the stored agents', async () => {
@@ -57,6 +60,39 @@ describe('agents list', () => {
     expect(await screen.findByRole('complementary', { name: 'Copilot' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/agents/physio');
     expect(sent).toEqual([buildRequest('Greet callers warmly.')]);
+    server.events.removeAllListeners();
+    vi.unstubAllGlobals();
+  });
+
+  it('retries only the build when the Copilot failed to start, creating no second agent', async () => {
+    let creates = 0;
+    let builds = 0;
+    stubEventSource();
+    server.use(
+      // The first build request fails, the second goes through to the mock.
+      http.post(`${api}/agents/physio/copilot/messages`, () => {
+        builds += 1;
+        return builds === 1 ? HttpResponse.json({}, { status: 500 }) : undefined;
+      }),
+      ...agentsHandlers(),
+      ...copilotHandlers(),
+    );
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/agents')) creates += 1;
+    });
+    const { router } = renderApp('/');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New agent' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Physio');
+    await userEvent.type(screen.getByLabelText('Guidelines (optional)'), 'Greet callers warmly.');
+    await userEvent.click(screen.getByRole('button', { name: 'Create and build' }));
+    expect(await screen.findByText(/couldn't start building it/)).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create and build' }));
+
+    expect(await screen.findByRole('complementary', { name: 'Copilot' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/agents/physio');
+    expect({ creates, builds }).toEqual({ creates: 1, builds: 2 });
     server.events.removeAllListeners();
     vi.unstubAllGlobals();
   });

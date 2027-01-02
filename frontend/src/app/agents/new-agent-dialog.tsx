@@ -26,6 +26,8 @@ export const buildRequest = (guidelines: string) =>
 export function NewAgentDialog({ open, onClose }: NewAgentDialogProps) {
   const [name, setName] = useState('');
   const [guidelines, setGuidelines] = useState('');
+  // The agent made by a submit whose build then failed: a retry only builds it again.
+  const [created, setCreated] = useState<string | null>(null);
   const navigate = useNavigate();
   const createAgent = useCreateAgentMutation();
   const startBuild = useStartBuildMutation();
@@ -36,21 +38,27 @@ export function NewAgentDialog({ open, onClose }: NewAgentDialogProps) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!trimmed) return;
-    const agent = await createAgent.mutateAsync({ body: { name: trimmed } });
+    const agentId = created ?? (await createAgent.mutateAsync({ body: { name: trimmed } })).id;
+    setCreated(agentId);
     if (brief) {
       await startBuild.mutateAsync({
-        path: { agent_id: agent.id },
+        path: { agent_id: agentId },
         body: { text: buildRequest(brief) },
       });
     }
     setName('');
     setGuidelines('');
+    close();
+    navigate({ to: '/agents/$agentId', params: { agentId } });
+  };
+
+  const close = () => {
+    setCreated(null);
     onClose();
-    navigate({ to: '/agents/$agentId', params: { agentId: agent.id } });
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
       <form onSubmit={(event) => void submit(event).catch(() => {})}>
         <DialogTitle>New agent</DialogTitle>
         <DialogContent>
@@ -61,6 +69,8 @@ export function NewAgentDialog({ open, onClose }: NewAgentDialogProps) {
             placeholder="Dermatology intake"
             value={name}
             onChange={(event) => setName(event.target.value)}
+            // The agent already exists under this name.
+            disabled={created !== null}
             margin="dense"
           />
           <TextField
@@ -86,7 +96,7 @@ export function NewAgentDialog({ open, onClose }: NewAgentDialogProps) {
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={close}>Cancel</Button>
           <Button type="submit" variant="contained" disabled={!trimmed || pending}>
             {brief ? 'Create and build' : 'Create'}
           </Button>

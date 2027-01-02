@@ -115,7 +115,7 @@ The Copilot's column, left of the canvas (`app/copilot/`, [copilot.md](copilot.m
 - **Each tool step is a line in words** (`describeStep`, `step-label.ts`): "Read call c-07", "Edited text in `offer_times`". Clicking one shows the raw call with the call panel's `FunctionCallLine`. A result with `error` reads "(failed)".
 - **A scenario run shows progress, then each score.** A score opens the stored run in the right column, like a score in the Scenarios tab; `ScenarioResultPanel` says "On the Copilot's proposal" for those.
 - **The Copilot's text is markdown**, rendered with `react-markdown`.
-- **New agent from guidelines** is the New agent dialog's optional Guidelines field: it creates the agent, sends the guidelines as the Copilot's first message (`buildRequest`), then opens the editor, where the running conversation opens the dock.
+- **New agent from guidelines** is the New agent dialog's optional Guidelines field: it creates the agent, sends the guidelines as the Copilot's first message (`buildRequest`), then opens the editor, where the running conversation opens the dock. If the message fails, the dialog stays open on the agent it made, with its name fixed, and a retry only sends the message again.
 
 ## Reviewing a proposal
 
